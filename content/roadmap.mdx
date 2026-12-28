@@ -1,0 +1,21 @@
+I’ll study Redis first. Each stage ends with something I can demonstrate, so I can tell when I’m ready to move on.
+
+<h2 id="redis">Now · Redis behavior</h2>
+
+Follow [a single write](/#one-write) and compare [two ways to update a counter](/expiration/). Next, I want to explain the difference between an empty string and a missing key using the bytes a client receives.
+
+<h2 id="internals">Next · Redis internals</h2>
+
+Trace a request through the event loop, the protocol parser and the keyspace. Use two clients to see which operations can interleave. Find the code responsible for each observation.
+
+<h2 id="durability">Later · Persistence and recovery</h2>
+
+Write a known set of keys to a disposable instance. Compare what survives a restart under different snapshot and append-only log settings.
+
+<h2 id="rust">Later · Rust foundations</h2>
+
+Write a small command parser. Split the input at every byte boundary and check that the parser can distinguish an incomplete command from an invalid one.
+
+<h2 id="server">Later · A server of my own</h2>
+
+Connect with `redis-cli`, then make `PING`, `SET` and `GET` work across two connections. Compare the replies with Redis before adding expiry or running benchmarks.

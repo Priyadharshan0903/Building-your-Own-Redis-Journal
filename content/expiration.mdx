@@ -1,0 +1,23 @@
+import Expiry from '../components/Expiry.jsx'
+
+Two counters start at one. Three seconds later both read two. At twelve seconds, only one of them is still there.
+
+<h2 id="try-it">Change one command</h2>
+
+Start with `SET hits 1 EX 10`. At three seconds, either increment the counter or replace it with the same result. Which operation keeps the original deadline?
+
+<Expiry />
+
+<h2 id="under-the-hood">Where the paths diverge</h2>
+
+`INCR` changes the number and preserves the deadline. A plain `SET` replaces the value and clears the deadline. To replace the value while keeping the original deadline, use `SET hits 2 KEEPTTL` on Redis 6 or later.
+
+In [Redis 7.2.4’s setKey function](https://github.com/redis/redis/blob/7.2.4/src/db.c#L295-L315), the call to `removeExpire` depends on the `SETKEY_KEEPTTL` flag. The [SET command handler](https://github.com/redis/redis/blob/7.2.4/src/t_string.c#L84-L114) decides when to pass that flag.
+
+<h2 id="reading-ttl">Reading the timer</h2>
+
+`TTL` reports how many seconds remain. A reply of `-1` means the key has no expiration. A reply of `-2` means the key is missing. The simulation uses whole seconds and models what a reader sees. Redis can reclaim memory for expired keys later.
+
+<h2 id="future-test">A test for the Rust server</h2>
+
+I’ll give the test a clock I can advance. At four seconds I expect both reads to return `"2"`. At twelve seconds I expect only the plain `SET` case to return a value. Checking both times will catch a server that stores the right number and loses the deadline.

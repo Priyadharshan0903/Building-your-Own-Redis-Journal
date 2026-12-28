@@ -1,0 +1,38 @@
+import WritePath from '../components/WritePath'
+
+I want to build a database in Rust. Before I write the server, I want to understand what Redis does with a single command.
+
+<h2 id="one-write">Follow one write</h2>
+
+Suppose I type `SET name Ada` in one terminal. What has to happen before a second terminal can read that name?
+
+<WritePath />
+
+Both clients talk to the same server. Once Redis has applied the write, a later `GET name` on that server can see `Ada`. The first terminal can disconnect and the value will still be there, provided the key hasn’t changed and the server is still running.
+
+<h2 id="why-rust">Why I picked this project</h2>
+
+I come from Node.js and have some experience with Go. I could work through Rust exercises in isolation, but I’d have more fun building something I can talk to with a real client.
+
+Take that name. The bytes arrive in a buffer that the server will want to reuse. Who owns the value after the next command arrives? That’s the kind of question I want to have in mind when I get to ownership in Rust.
+
+<h2 id="try-it">Try it in two terminals</h2>
+
+On a disposable Redis instance, connect two copies of `redis-cli` to the same database. Use a fresh key. Run the first two commands in one terminal.
+
+```text
+SET journal:name Ada
+QUIT
+```
+
+Then run this in the other terminal.
+
+```text
+GET journal:name
+```
+
+The expected reply is `"Ada"`. Closing a client and restarting a server are different experiments. A successful `SET` alone tells me very little about which writes would survive a crash.
+
+<h2 id="next-question">My next question</h2>
+
+What if I want Redis to forget the value after ten seconds? If I change the value halfway through, does the timer survive? I’ve put both cases in the [expiration experiment](/expiration/).
