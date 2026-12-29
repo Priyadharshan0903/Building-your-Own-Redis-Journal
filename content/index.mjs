@@ -21,6 +21,22 @@ export const pages = [
     ],
   },
   {
+    slug: 'tcp-and-rust',
+    href: '/tcp-and-rust/',
+    kind: 'Journal',
+    title: 'Who answers PING?',
+    date: '2026-12-29',
+    description:
+      'Learning TCP and Rust through a conversation about accept(), a PING/PONG loop, ownership and string slices with trim().',
+    sources: [
+      ['Rust · TcpListener', 'https://doc.rust-lang.org/std/net/struct.TcpListener.html'],
+      ['Rust · TcpStream', 'https://doc.rust-lang.org/std/net/struct.TcpStream.html'],
+      ['Rust · String slices', 'https://doc.rust-lang.org/book/ch04-03-slices.html'],
+      ['Rust · trim()', 'https://doc.rust-lang.org/std/primitive.str.html#method.trim'],
+      ['Redis protocol', 'https://redis.io/docs/latest/develop/reference/protocol-spec/'],
+    ],
+  },
+  {
     slug: 'expiration',
     href: '/expiration/',
     kind: 'Experiment',

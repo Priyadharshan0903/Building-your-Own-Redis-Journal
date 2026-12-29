@@ -1,0 +1,2054 @@
+import { Conversation, Exchange, Mine, Note } from '../components/Conversation'
+import { Connection, Slice } from '../components/LessonDemos'
+
+My simulated server printed `Waiting for request...` three times. It never waited. What was missing between that line and `Processing request 1`?
+
+These are my questions, guesses and code from 28–29 December 2026, with the original replies. Open the 19 exchanges in order and make your own predictions before reading mine. The interactive diagrams and editor’s notes came later.
+
+<Conversation>
+
+<h2 id="server">The server on my Mac</h2>
+
+<Exchange title="How can I run a TCP server on my machine?">
+
+<Mine>
+
+As you know I am planning to learn rust and build my own redis in the next couple months..What do you think about the TCP servers and How can i set it up and run it in my machine..Isn't that supposed to run on some networking byte code or a server
+
+</Mine>
+
+I think TCP servers are one of the most interesting parts of your **Build Your Own Redis in Rust** journey. Once you understand them, Redis, PostgreSQL, HTTP servers and even Node.js servers will start making a lot more sense.
+
+And here's the interesting part. **Your Mac is already running a TCP server.** I checked your machine and found Redis listening on port `6379`.
+
+### 1. What exactly is a TCP server?
+
+When you hear the word *server*, you might imagine a physical machine sitting in an AWS data centre.
+
+But a server can simply be a program that waits for another program to connect to it.
+
+Your Mac can act as both the client and the server.
+
+```text
+┌────────────────── Your Mac ──────────────────┐
+│                                              │
+│   Terminal 1                 Terminal 2      │
+│                                              │
+│   redis-cli                 Your Rust app    │
+│   (Client)                  (Server)         │
+│       │                          │           │
+│       │──────── PING ───────────►│           │
+│       │                          │           │
+│       │◄─────── PONG ────────────│           │
+│       │                          │           │
+│       └──── 127.0.0.1:6380 ─────┘           │
+│                                              │
+└──────────────────────────────────────────────┘
+```
+
+- **127.0.0.1** — Your own machine, also called the loopback address.
+- **6380** — A port where your program listens for connections.
+- **TCP** — The protocol that reliably delivers an ordered stream of bytes between the two programs.
+
+You can disconnect your Wi-Fi and this will still work.
+
+### 2. What about networking bytecode?
+
+You're thinking in the right direction when you mention bytes.
+
+There are several layers involved.
+
+```text
+┌─────────────────────────────────────┐
+│ Your Rust code                      │
+│ PING, SET, GET, DELETE              │
+├─────────────────────────────────────┤
+│ Redis Protocol (RESP)               │
+│ How commands are encoded into bytes │
+├─────────────────────────────────────┤
+│ Socket API                          │
+│ bind(), listen(), accept(), read()  │
+├─────────────────────────────────────┤
+│ TCP/IP                              │
+│ Managed by the macOS kernel         │
+├─────────────────────────────────────┤
+│ Loopback or network hardware        │
+└─────────────────────────────────────┘
+```
+
+Rust compiles your program into native machine code. Your program then uses the operating system's networking capabilities through **sockets**.
+
+macOS already implements TCP, including packet ordering, retransmission and connection management.
+
+Your responsibility is to read bytes, understand what they mean, execute commands and send response bytes back.
+
+### 3. Let's actually build a TCP server without writing any code
+
+I tested this exact experiment on your Mac. You already have everything installed.
+
+Open two terminals.
+
+#### Terminal 1 — Become the server
+
+```bash
+nc -l -c 127.0.0.1 6380
+```
+
+`nc` is a networking utility called Netcat.
+
+- `-l` tells it to listen for connections.
+- `-c` enables CRLF line endings on macOS, which Redis expects.
+- `6380` is the available port I checked for this experiment.
+
+Your terminal will appear to do nothing. It's waiting for a client.
+
+#### Terminal 2 — Become the client
+
+```bash
+redis-cli -h 127.0.0.1 -p 6380 PING
+```
+
+Now look at Terminal 1.
+
+You'll see this.
+
+```text
+*1
+$4
+PING
+```
+
+**That's an actual Redis protocol request!**
+
+<table>
+  <thead>
+    <tr><th>Received bytes</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`*1`</td><td>An array containing one element</td></tr>
+    <tr><td>`$4`</td><td>A string containing four bytes</td></tr>
+    <tr><td>`PING`</td><td>The command itself</td></tr>
+  </tbody>
+</table>
+
+#### Terminal 1 — Respond manually
+
+Type the following and press Enter.
+
+```text
++PONG
+```
+
+Terminal 2 will display:
+
+```text
+PONG
+```
+
+You just manually performed the job of a Redis server. The real `redis-cli` accepted your response.
+
+I verified this end to end on your machine, and the temporary listener has since closed.
+
+### 4. How will this look in Rust?
+
+Eventually, you'll replace Netcat with your own Rust program.
+
+Here's the smallest useful starting point.
+
+```rust
+use std::net::TcpListener;
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:6380")
+        .unwrap();
+
+    println!("Server listening on port 6380");
+
+    for stream in listener.incoming() {
+        let connection = stream.unwrap();
+
+        println!(
+            "Client connected: {:?}",
+            connection.peer_addr()
+        );
+    }
+}
+```
+
+That's a basic TCP server. It accepts connections and prints the client's address. Reading commands and responding come next.
+
+Since you're familiar with Node.js, the equivalent concept would be:
+
+```javascript
+const net = require("net");
+
+const server = net.createServer((socket) => {
+    console.log("Client connected");
+});
+
+server.listen(6380, "127.0.0.1");
+```
+
+Both programs ultimately rely on the operating system's socket API.
+
+### 5. How I would approach your Redis journey
+
+I'd keep each milestone small enough that you can understand every line you write.
+
+<table>
+  <thead>
+    <tr><th>Stage</th><th>Build</th><th>Learn</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1</td><td>Manual Netcat server</td><td>TCP, ports, connections</td></tr>
+    <tr><td>2</td><td>Rust TCP listener</td><td>Sockets, `Result`, error handling</td></tr>
+    <tr><td>3</td><td>Echo server</td><td>Buffers, byte arrays, reading and writing</td></tr>
+    <tr><td>4</td><td>Redis `PING`</td><td>RESP protocol and parsing</td></tr>
+    <tr><td>5</td><td>`SET` and `GET`</td><td>HashMaps, ownership and memory</td></tr>
+    <tr><td>6</td><td>Multiple clients</td><td>Concurrency and shared state</td></tr>
+    <tr><td>7</td><td>Key expiration</td><td>Time, TTL and cleanup</td></tr>
+    <tr><td>8</td><td>Persistence</td><td>Files, snapshots and recovery</td></tr>
+    <tr><td>9</td><td>Async server</td><td>Tokio and event-driven I/O</td></tr>
+  </tbody>
+</table>
+
+One particularly important concept for your future implementation is that **TCP has no concept of individual Redis commands**. A single command could arrive across multiple reads, or several commands could arrive in one read. Your Rust parser will eventually have to handle both.
+
+For now, I'd try the two-terminal experiment alongside your existing Redis journal. You already have Rust, Cargo, Redis, `redis-cli` and Netcat installed. There's nothing else to set up, and you don't need Docker, AWS or a separate machine.
+
+<Note>
+
+The port checks and the Netcat test refer to the tutor’s run on 28 December. Check that port `6380` is free before repeating it. The `-c` flag here is for macOS Netcat. The Rust listener snippet accepts and drops each connection. It has no command handler yet.
+
+</Note>
+
+</Exchange>
+
+<Exchange title="Is the terminal the server?">
+
+<Mine>
+
+Oh Gotcha!! so basically we are opening up a terminal for receiving the request and this will act as a server for us. Isn't that right?
+
+</Mine>
+
+Exactly! You've got the idea. Just one small distinction.
+
+**The terminal is where you run the server. The program running inside the terminal is the actual server.**
+
+When you execute:
+
+```bash
+nc -l -c 127.0.0.1 6380
+```
+
+You're essentially telling macOS, “I'm ready to receive connections on port 6380.”
+
+```text
+Terminal 1 (Server)          Terminal 2 (Client)
+       │                            │
+    Listening                       │
+       │◄──────── Connect ──────────│
+       │◄──────── PING ─────────────│
+       │                            │
+  You type +PONG                    │
+       │───────── PONG ────────────►│
+       │                            │
+```
+
+Right now, **you are manually performing the server's logic.**
+
+When you build your own Redis in Rust, your code will automate that job.
+
+```text
+Receive request
+      ↓
+Understand the command
+      ↓
+Execute the operation
+      ↓
+Send the response
+      ↓
+Wait for the next request
+```
+
+And eventually, you can run your Rust program in the background without even having a terminal open.
+
+That's essentially how the actual Redis server is already running on your Mac on port `6379`.
+
+</Exchange>
+
+<Exchange title="What actually accepts a connection?">
+
+<Mine>
+
+I'm little confused rn, if the terminal is where we run the server..what is accepting it ? A program like rust or binary code
+
+</Mine>
+
+The answer is **a running binary program, working together with your operating system.**
+
+Let's break it down.
+
+#### 1. What is actually running?
+
+When you write a Rust program and execute `cargo run`, this happens.
+
+```text
+Your Rust code (main.rs)
+          ↓
+    Rust compiler
+          ↓
+    Executable binary
+          ↓
+ macOS runs the binary
+          ↓
+    Running process
+```
+
+That running process is your server.
+
+#### 2. Who actually accepts the connection?
+
+There are two participants.
+
+- **macOS kernel** handles the underlying TCP connection and networking.
+- **Your running program** accepts the established connection through a socket and reads the incoming data.
+
+```text
+          Redis Client
+               │
+               ▼
+       ┌───────────────┐
+       │ macOS Kernel  │
+       │ TCP/IP Stack  │
+       └───────┬───────┘
+               │
+            Socket
+               │
+               ▼
+       ┌───────────────┐
+       │  Your Binary  │
+       │  Rust Server  │
+       └───────────────┘
+```
+
+A **socket** is the interface through which your program communicates with the operating system's networking system.
+
+#### 3. How does Rust do this?
+
+```rust
+let listener = TcpListener::bind("127.0.0.1:6380").unwrap();
+
+let (stream, address) = listener.accept().unwrap();
+```
+
+- `bind()` asks macOS to establish a listener on that address and port.
+- `accept()` waits for a connection and returns it to your program.
+- `stream` allows your program to read and write bytes.
+
+#### 4. What about our earlier Netcat experiment?
+
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current experiment</th><th>Your future Redis</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Terminal</td><td>Terminal</td><td>Terminal</td></tr>
+    <tr><td>Executable binary</td><td>`nc`</td><td>`my-redis`</td></tr>
+    <tr><td>Networking</td><td>macOS kernel</td><td>macOS kernel</td></tr>
+    <tr><td>Command processing</td><td>You manually</td><td>Your Rust logic</td></tr>
+    <tr><td>Response</td><td>You type `+PONG`</td><td>Your code sends `+PONG`</td></tr>
+  </tbody>
+</table>
+
+**Here's the mental model I want you to remember.**
+
+- Rust is the language.
+- The binary is the compiled program.
+- The process is the running instance of that binary.
+- The socket is its networking interface.
+- The kernel handles TCP.
+- The terminal lets you launch and interact with the program.
+
+Your Redis server will simply be a running process that spends most of its time waiting for incoming connections and commands.
+
+</Exchange>
+
+<Exchange title="Is a request like a function call?">
+
+<Mine>
+
+on a high level, we have to assume that it as a function which acknowledges and verify an argument.This argument and the function call is we are calling it as request
+
+</Mine>
+
+Yes! That's a very good mental model for understanding client-server communication.
+
+Imagine a normal function call in Rust.
+
+```rust
+set("name", "Priya");
+```
+
+Now imagine that function lives inside another running program.
+
+How do you invoke it? You send a **request**.
+
+```text
+          Client
+             │
+      SET name Priya
+             │
+             ▼
+          Server
+             │
+    Identify the function
+             ↓
+    Validate the arguments
+             ↓
+    set("name", "Priya")
+             ↓
+       Return "OK"
+             │
+             ▼
+          Client
+```
+
+The concepts map quite nicely.
+
+<table>
+  <thead>
+    <tr><th>Function programming concept</th><th>Client-server equivalent</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Function name</td><td>Command (`SET`)</td></tr>
+    <tr><td>Function arguments</td><td>`name`, `Priya`</td></tr>
+    <tr><td>Function call</td><td>Request</td></tr>
+    <tr><td>Argument validation</td><td>Request validation</td></tr>
+    <tr><td>Function execution</td><td>Command execution</td></tr>
+    <tr><td>Return value</td><td>Response</td></tr>
+    <tr><td>Exception</td><td>Error response</td></tr>
+  </tbody>
+</table>
+
+The interesting difference is how the function is invoked.
+
+- **Local function call** — Happens within your program.
+- **Network request** — The command and arguments are converted into bytes, transmitted over a connection, and interpreted by another program.
+
+TCP handles transporting those bytes. Your Redis server decides what those bytes mean and which function to execute.
+
+You've essentially arrived at the intuition behind **Remote Procedure Calls (RPC)**, a fundamental concept in distributed systems.
+
+</Exchange>
+
+<h2 id="connection">Ten seconds of silence</h2>
+
+<Exchange title="My first prediction about accept()">
+
+<Mine>
+
+Gotcha!! Don't build a TCP server for me, instead guide me and teach me to build one..In this way, I will be learning most out of it  and become curious about it.
+Even the rust programs as you know, I'm learning it right now
+
+</Mine>
+
+Deal! From now on, I'll be your **Rust and Redis mentor**. You'll be the engineer building it.
+
+Here's how we'll approach this together.
+
+- **Concept first.** Understand why something exists before learning its syntax.
+- **Predict before executing.** I'll ask you what you think will happen.
+- **You write the code.** I'll give you small challenges and hints.
+- **Debug together.** We'll understand compiler errors instead of immediately fixing them.
+- **Learn Rust as we go.** We'll introduce ownership, borrowing, structs, enums and traits when we encounter a reason to use them.
+
+You don't have to finish learning Rust before starting this journey.
+
+### Our learning roadmap
+
+<table>
+  <thead>
+    <tr><th>Level</th><th>What you'll build</th><th>What you'll learn</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>01</td><td>TCP listener</td><td>Processes, sockets, ports</td></tr>
+    <tr><td>02</td><td>Accept a connection</td><td>Blocking operations, tuples, Result</td></tr>
+    <tr><td>03</td><td>Read incoming data</td><td>Bytes, arrays, mutable references</td></tr>
+    <tr><td>04</td><td>Echo server</td><td>Buffers, streams, loops</td></tr>
+    <tr><td>05</td><td>PING/PONG server</td><td>Strings, pattern matching</td></tr>
+    <tr><td>06</td><td>Redis protocol parser</td><td>RESP, enums, error handling</td></tr>
+    <tr><td>07</td><td>In-memory database</td><td>HashMaps, ownership, borrowing</td></tr>
+    <tr><td>08</td><td>Multiple clients</td><td>Threads, concurrency, shared memory</td></tr>
+  </tbody>
+</table>
+
+We'll take our time. There's no rush.
+
+---
+
+### Day 1 — Understanding a TCP connection
+
+Before writing our first line of Rust networking code, let's do a thought experiment.
+
+Imagine you've successfully built your TCP server.
+
+```text
+Server                         Client
+  │                               │
+  │  Listening on port 6380       │
+  │                               │
+  │◄──── Connection established ──│  10:00:00
+  │                               │
+  │         10 seconds            │
+  │          of silence           │
+  │                               │
+  │◄───────── PING ───────────────│  10:00:10
+  │                               │
+  │────────── PONG ──────────────►│  10:00:11
+  │                               │
+```
+
+Rust provides a function called `accept()` for accepting incoming TCP connections.
+
+#### Your first question
+
+**At what point do you think the `accept()` function finishes waiting and returns control to your program?**
+
+- **A.** At 10:00:00, when the client establishes a connection.
+- **B.** At 10:00:10, when the client sends the `PING` command.
+- **C.** At 10:00:11, when the server responds with `PONG`.
+
+Tell me what you think and, more importantly, **why you think so**.
+
+Don't Google it. Getting it wrong is completely fine. That's where the interesting conversations begin.
+
+</Exchange>
+
+<Connection />
+
+<Exchange title="A client connects, then waits to send PING">
+
+<Mine>
+
+B when the client sends the PING command, the reason i thought of that when the client is ready to communicate to the server. There can be a UI loading or some calculation happens in the client..oh Shit Client is an another server. Yeah I'm sticking with this option B..Considering that when the client is ready for communication
+
+</Mine>
+
+I like your reasoning, especially the part about the client performing some calculation before communicating. That's a very realistic scenario.
+
+However, the answer is **A — 10:00:00.**
+
+Your reasoning actually describes another function that we'll encounter shortly in Rust, called `read()`.
+
+Let's understand why.
+
+### Connection and communication are two different events
+
+Imagine you're calling a friend.
+
+- You dial their number.
+- They pick up the phone.
+- You stay silent for 10 seconds.
+- You say "Hello".
+- They respond with "Hey".
+
+When did your friend accept the call? The moment they picked up, even though you hadn't spoken yet.
+
+TCP works in a similar way.
+
+```text
+Server                              Client
+  │                                    │
+  │ accept() waiting                   │
+  │                                    │
+  │◄──── Connection established ───────│
+  │                                    │
+  │ accept() returns                   │
+  │                                    │
+  │ read() waiting                     │
+  │                                    │
+  │         Client calculating...      │
+  │         Client loading UI...       │
+  │                                    │
+  │◄──────────── PING ─────────────────│
+  │                                    │
+  │ read() returns data                │
+  │                                    │
+  │───────────── PONG ────────────────►│
+```
+
+You've just encountered an important programming concept called **blocking**.
+
+<table>
+  <thead>
+    <tr><th>Rust operation</th><th>What it waits for in blocking mode</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`accept()`</td><td>An incoming connection</td></tr>
+    <tr><td>`read()`</td><td>Incoming data, connection closure or an error</td></tr>
+  </tbody>
+</table>
+
+### One more interesting observation you made
+
+> Oh shit, client is another server.
+
+It can be! A program can play both roles simultaneously.
+
+Imagine a typical backend architecture.
+
+```text
+     React Application
+          (Client)
+              │
+              ▼
+       Node.js Backend
+          (Server)
+          (Client)
+              │
+              ▼
+         Your Redis
+          (Server)
+```
+
+Your Node.js backend acts as a server for React and a client for Redis.
+
+Client and server are **roles that programs play in a particular interaction.**
+
+---
+
+### Your next question 🧠
+
+Imagine a client establishes a TCP connection with your Redis server and executes three commands using that same connection.
+
+```text
+Client                       Server
+  │                             │
+  │──── Connect ───────────────►│
+  │                             │
+  │──── SET name Priya ────────►│
+  │◄─── OK ────────────────────│
+  │                             │
+  │──── GET name ──────────────►│
+  │◄─── Priya ─────────────────│
+  │                             │
+  │──── PING ──────────────────►│
+  │◄─── PONG ──────────────────│
+  │                             │
+  │──── Disconnect ────────────►│
+```
+
+**How many times should `accept()` successfully return a connection during this entire interaction?**
+
+- **A.** Once
+- **B.** Three times
+- **C.** Four times
+
+And why?
+
+<Note>
+
+In this example the operating system can queue the connection before the program runs `accept()`. The times illustrate the order of events. A blocking read can return part of a command or several commands together.
+
+</Note>
+
+</Exchange>
+
+<Exchange title="Three commands over one connection">
+
+<Mine>
+
+I think it is once , It runs the accept() and keep it down that there is a client connected to it..so it keep connection open unless there is a time limit or client closes the connection
+
+</Mine>
+
+**Exactly! Once.** You've understood the concept of a persistent TCP connection.
+
+Once the connection is established, the client can send multiple commands over the same connection without reconnecting each time.
+
+The connection can remain open until:
+- The client closes it.
+- The server closes it.
+- A configured timeout expires.
+- A network failure interrupts it.
+
+Now, let's introduce two important Rust concepts.
+
+### `TcpListener` and `TcpStream`
+
+When building our server, we'll encounter two structures from Rust's standard library.
+
+<table>
+  <thead>
+    <tr><th>Structure</th><th>Responsibility</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`TcpListener`</td><td>Listens for and accepts new connections</td></tr>
+    <tr><td>`TcpStream`</td><td>Represents an established connection through which we read and write data</td></tr>
+  </tbody>
+</table>
+
+Imagine three clients connecting to your Redis server.
+
+```text
+              TcpListener
+              Port 6380
+                  │
+       ┌──────────┼──────────┐
+       │          │          │
+   TcpStream  TcpStream  TcpStream
+       │          │          │
+    Client A   Client B   Client C
+```
+
+Every successful `accept()` gives you a new `TcpStream`.
+
+Now we're getting into something particularly interesting about Rust.
+
+### Your next question — Think like a Rust developer
+
+You've already learned about variables and functions in Rust. Consider this simple program.
+
+```rust
+fn hello() {
+    let name = String::from("Priya");
+    println!("{}", name);
+}
+
+fn main() {
+    hello();
+}
+```
+
+**What happens to the variable `name` when the execution of `hello()` finishes?**
+
+Does it continue to exist in memory? Does something remove it? Who takes care of that?
+
+I'm asking this because the same concept will determine how long your TCP connections stay alive in Rust.
+
+</Exchange>
+
+<h2 id="ownership">Who owns the connection?</h2>
+
+<Exchange title="What happens when a function finishes?">
+
+<Mine>
+
+It shouldn't stay in the program, because rust has no garbage collector..it basically works on the ownership memory and transfer method so the memory will be freed up
+
+</Mine>
+
+**Correct!** You've understood the fundamental idea behind Rust's ownership model.
+
+Let's refine one small detail. In our example, ownership wasn't transferred anywhere. The owner simply went out of scope.
+
+```rust
+fn hello() {
+    let name = String::from("Priya"); // Ownership begins
+
+    println!("{}", name);             // Borrows name
+
+} // Ownership ends. Rust automatically calls drop().
+```
+
+Rust automatically releases the memory allocated by the `String` when its owner goes out of scope.
+
+This happens without a garbage collector.
+
+### Now, here's where Rust gets interesting
+
+Rust applies this same principle to resources beyond memory.
+
+<table>
+  <thead>
+    <tr><th>Resource</th><th>What happens when dropped</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`String`</td><td>Allocated memory is freed</td></tr>
+    <tr><td>`Vec`</td><td>Elements are dropped and memory is freed</td></tr>
+    <tr><td>`File`</td><td>File handle is closed</td></tr>
+    <tr><td>`TcpStream`</td><td>Socket handle is closed</td></tr>
+  </tbody>
+</table>
+
+This is part of a programming concept called **RAII (Resource Acquisition Is Initialization)**.
+
+### Let's connect this to our TCP server
+
+Consider this hypothetical Rust code.
+
+```rust
+fn handle_client(stream: TcpStream) {
+    println!("Client connected!");
+}
+```
+
+Assume that a client has connected, `accept()` has successfully returned a `TcpStream`, and we've transferred ownership of that stream to `handle_client()`.
+
+```text
+Client connects
+       ↓
+   accept()
+       ↓
+   TcpStream
+       ↓
+ handle_client(stream)
+       ↓
+ Prints "Client connected!"
+       ↓
+ Function finishes
+       ↓
+       ???
+```
+
+#### Your next question
+
+Assuming this is the only handle to the connection, what happens when `handle_client()` finishes?
+
+- **A.** The connection stays open because the client hasn't disconnected.
+- **B.** Rust drops the `TcpStream`, closing the connection from the server's side.
+- **C.** The connection stays open until the entire Rust program terminates.
+
+Think about what you just explained regarding ownership and memory. The answer follows the same principle.
+
+<Note>
+
+The stream example assumes there is only one socket handle. A cloned `TcpStream` can keep the connection open after one handle drops.
+
+</Note>
+
+</Exchange>
+
+<Exchange title="Can the server hang up first?">
+
+<Mine>
+
+A..because the client hasn't disconnected, this is not a variable..this is a streaming connection the purpose is not yet fulfilled. In terms of the variable, the owner will go out of scope if it is not using it again. This is a stream, we can only decide from the client disconnects and time out errors
+
+</Mine>
+
+I see why you chose A. You're thinking about the **purpose of the connection**. The client still wants to communicate, so logically, the connection should remain open.
+
+However, the answer is **B**.
+
+And you've stumbled upon a very important aspect of systems programming.
+
+### 1. A stream is also an owned value
+
+You mentioned that this is a streaming connection rather than a variable.
+
+Take a look at these two function signatures.
+
+```rust
+fn greet(name: String)
+```
+
+```rust
+fn handle_client(stream: TcpStream)
+```
+
+From Rust's ownership perspective, both follow the same rules.
+
+<table>
+  <thead>
+    <tr><th>Property</th><th>`String`</th><th>`TcpStream`</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Variable</td><td>`name`</td><td>`stream`</td></tr>
+    <tr><td>Owns a resource</td><td>Heap memory</td><td>Socket handle</td></tr>
+    <tr><td>Can transfer ownership</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Can be borrowed</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Automatically dropped</td><td>Yes</td><td>Yes</td></tr>
+  </tbody>
+</table>
+
+Rust doesn't know whether the purpose of your connection has been fulfilled. **You, as the programmer, have to express how long the resource should live.**
+
+### 2. Either side can close a TCP connection
+
+Imagine you're talking to someone over the phone. They can hang up even if you're still speaking.
+
+The same applies here.
+
+```text
+Client                         Server
+  │                               │
+  │──── Connection ──────────────►│
+  │                               │
+  │                       handle_client()
+  │                               │
+  │                       Function ends
+  │                               │
+  │                       drop(stream)
+  │                               │
+  │◄──── Connection closing ──────│
+  │                               │
+  │  But I haven't sent PING yet! │
+```
+
+The server can continue running and accepting other connections even though this particular connection has been closed.
+
+### 3. One small correction about scope
+
+You mentioned that a variable goes out of scope when it isn't being used again.
+
+Consider this.
+
+```rust
+fn hello() {
+    let name = String::from("Priya");
+
+    println!("{}", name);
+
+    println!("Doing something else");
+
+    println!("Another operation");
+
+} // name is dropped here
+```
+
+Even though `name` was last used much earlier, its owned value is normally dropped at the end of its scope. Borrowing has slightly different lifetime rules, which we'll explore later.
+
+---
+
+### Now, let's solve a real engineering problem
+
+We want our TCP connection to remain open while the client sends multiple commands.
+
+We also know that when `handle_client()` finishes, its owned `TcpStream` will be dropped.
+
+**How would you design the `handle_client()` function to prevent it from finishing prematurely and allow the client to send multiple commands?**
+
+Don't worry about Rust syntax yet. Explain your logic in plain English or pseudocode.
+
+You've already learned a Rust programming construct that could help us achieve this.
+
+</Exchange>
+
+<Exchange title="My idea for a 20-second timeout">
+
+<Mine>
+
+we can set up a time limit like 20s, if we didn't receive a PING from the client, we can close the connection from our end. It is not like we keep listening to the client. If the client really needs us, they have to send us PING, so we could just acknowledge that our client is alive a
+
+</Mine>
+
+You've independently arrived at a concept used in real distributed systems called a **heartbeat mechanism**.
+
+The idea is that a client periodically sends a message to indicate that it's still alive.
+
+```text
+Client                         Server
+  │                               │
+  │──── PING ────────────────────►│  0s
+  │◄─── PONG ─────────────────────│
+  │                               │
+  │──── PING ────────────────────►│  10s
+  │◄─── PONG ─────────────────────│
+  │                               │
+  │          Silence              │
+  │                               │
+  │◄──── Connection closed ───────│  30s
+```
+
+Your 20-second timeout is a reasonable design choice for an experiment.
+
+But let's challenge your design a little.
+
+### What if the client is already communicating?
+
+```text
+Client                         Server
+  │                               │
+  │──── SET name Priya ──────────►│  0s
+  │◄─── OK ───────────────────────│
+  │                               │
+  │──── GET name ────────────────►│  8s
+  │◄─── Priya ────────────────────│
+  │                               │
+  │──── SET age 25 ──────────────►│  16s
+  │◄─── OK ───────────────────────│
+  │                               │
+  │                               │  20s
+```
+
+This client hasn't sent a single `PING`, but it's clearly alive and actively using our database.
+
+We could instead implement an **idle timeout**, where any valid command resets the timer. Redis itself supports idle connection timeouts.
+
+### But there's still one problem to solve
+
+We've discussed **when to close the connection**. We still need to figure out how to keep our Rust function running until that condition occurs.
+
+Imagine the following pseudocode.
+
+```text
+function handle_client(stream) {
+
+    receive a command
+
+    process the command
+
+    send a response
+
+}
+```
+
+Once the first response is sent, the function finishes, and Rust drops the stream. Even configuring a 20-second read timeout wouldn't prevent the function from returning after a successful read.
+
+We need to execute these three operations repeatedly until the client disconnects, a timeout occurs, or an unrecoverable error happens.
+
+**Which programming construct would you use here?**
+
+Think back to the Rust program you wrote recently where you calculated the sum of even numbers. You used a construct that allowed you to perform an operation repeatedly.
+
+How would you apply that idea here, considering we don't know how many commands the client will send?
+
+</Exchange>
+
+<h2 id="loop">My first request loop</h2>
+
+<Exchange title="How do I repeat something with no fixed count?">
+
+<Mine>
+
+I have no idea  about that
+
+</Mine>
+
+That's completely fine! Let's take a small detour into Rust fundamentals. Forget TCP servers for a moment.
+
+### Rust has three types of loops
+
+<table>
+  <thead>
+    <tr><th>Loop</th><th>When to use it</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`for`</td><td>When iterating over a range or collection</td></tr>
+    <tr><td>`while`</td><td>When you want to repeat something while a condition is true</td></tr>
+    <tr><td>`loop`</td><td>When you want to repeat something until you explicitly exit</td></tr>
+  </tbody>
+</table>
+
+You've already used a `for` loop in your Rust practice.
+
+```rust
+for n in 1..=5 {
+    println!("{}", n);
+}
+```
+
+Here, we know exactly how many iterations will happen.
+
+But with a TCP server, we have no idea whether a client will send 1 command, 100 commands or a million commands.
+
+This is where `loop` becomes useful.
+
+### Introducing `loop` and `break`
+
+```rust
+loop {
+    println!("Hello");
+}
+```
+
+This will print `Hello` indefinitely. You can stop the program using `Ctrl + C`.
+
+Now let's introduce `break`.
+
+```rust
+let mut count = 0;
+
+loop {
+    count += 1;
+
+    println!("{}", count);
+
+    if count == 5 {
+        break;
+    }
+}
+```
+
+`break` tells Rust to exit the loop.
+
+### Connecting this back to our TCP server
+
+Think about this pseudocode.
+
+```text
+function handle_client(stream) {
+
+    loop {
+
+        Wait for incoming data
+
+        If client disconnected:
+            break
+
+        Process the command
+
+        Send the response
+    }
+
+}
+```
+
+As long as the loop continues, the function remains active and retains ownership of the stream.
+
+And here's something interesting. Since `read()` can block while waiting for data, the loop doesn't have to continuously consume CPU checking for messages. The operating system can put the waiting thread to sleep.
+
+### Your first hands-on exercise 👨‍💻
+
+Let's practice this in your existing `hello-rust` project before introducing networking.
+
+**Build a simulated server using a `loop`.**
+
+Your program should produce the following output.
+
+```text
+Server started
+Waiting for request...
+Processing request 1
+Waiting for request...
+Processing request 2
+Waiting for request...
+Processing request 3
+Client disconnected
+Server stopped
+```
+
+Use only these concepts:
+
+- `let mut`
+- `loop`
+- `println!`
+- `if`
+- `break`
+
+No networking, no external libraries, no complicated Rust concepts yet.
+
+Write it yourself and share your code with me. We'll review it together and gradually turn that simulated server into a real one.
+
+</Exchange>
+
+<Exchange title="My three requests and the next exercise">
+
+<Mine>
+
+```rust
+pub fn tcp_connection() {
+    println!("Server started...");
+    let mut i = 1;
+    loop{
+        if i == 4{
+            println!("Client disconnected");
+            break;
+        }
+        println!("Waiting for request...");
+        println!("Processing request {i}");
+        i += 1;
+    }
+    println!("Server Stopped");
+}
+```
+
+**Terminal excerpt**
+
+```text
+Server started...
+Waiting for request...
+Processing request 1
+Waiting for request...
+Processing request 2
+Waiting for request...
+Processing request 3
+Client disconnected
+Server Stopped
+```
+
+</Mine>
+
+**You nailed your first exercise!** I can see from your terminal that the program compiled and produced the expected output.
+
+Let's review your code like we would in a code review.
+
+### 1. What you did well
+
+- Created a separate `tcp.rs` module.
+- Used `pub fn` to expose the function.
+- Declared a mutable variable using `let mut`.
+- Used `loop` and `break` correctly.
+- Placed `Server Stopped` outside the loop.
+- Used Rust's string interpolation with `{i}`.
+
+I particularly like that you've started separating your code into modules already.
+
+### 2. A couple of improvements
+
+#### Meaningful variable names
+
+Instead of:
+
+```rust
+let mut i = 1;
+```
+
+Consider:
+
+```rust
+let mut request_count = 1;
+```
+
+As your Redis implementation grows, descriptive variable names will make your life easier.
+
+#### Cargo commands
+
+I noticed you're running:
+
+```bash
+cargo run main.rs
+```
+
+You only need:
+
+```bash
+cargo run
+```
+
+Cargo automatically identifies `src/main.rs` as your entry point. The extra `main.rs` is being passed as a command-line argument to your program.
+
+You can also automatically format your Rust code using:
+
+```bash
+cargo fmt
+```
+
+Those three yellow compiler warnings are because your earlier practice functions are currently unused. Your program is working correctly.
+
+---
+
+### 3. Now let's make things interesting
+
+Look at these two lines in your code.
+
+```rust
+println!("Waiting for request...");
+println!("Processing request {i}");
+```
+
+**Is your program actually waiting for anything?**
+
+Your entire program finishes almost instantly because `println!` simply prints a message and moves on.
+
+Let's introduce something that actually waits.
+
+### Exercise 2 — Build an interactive simulated server
+
+Before introducing TCP networking, we'll use your keyboard as the client.
+
+I want your program to behave like this.
+
+```text
+Server started...
+
+Waiting for request...
+> PING
+PONG
+
+Waiting for request...
+> PING
+PONG
+
+Waiting for request...
+> HELLO
+Unknown command
+
+Waiting for request...
+> QUIT
+Client disconnected
+
+Server stopped
+```
+
+You no longer know how many requests the user will send.
+
+#### New Rust concepts you'll need
+
+**Creating an empty, mutable string**
+
+```rust
+let mut request = String::new();
+```
+
+**Reading input from the terminal**
+
+```rust
+std::io::stdin()
+    .read_line(&mut request)
+    .expect("Failed to read input");
+```
+
+Let's understand each part.
+
+<table>
+  <thead>
+    <tr><th>Syntax</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`std`</td><td>Rust's standard library</td></tr>
+    <tr><td>`io`</td><td>Input/output module</td></tr>
+    <tr><td>`stdin()`</td><td>Accesses standard input</td></tr>
+    <tr><td>`read_line()`</td><td>Waits for a line of input</td></tr>
+    <tr><td>`&mut request`</td><td>Lets the function modify your string through a mutable reference</td></tr>
+    <tr><td>`expect()`</td><td>Stops the program with a message if reading fails</td></tr>
+  </tbody>
+</table>
+
+**Removing whitespace and newline characters**
+
+```rust
+request.trim()
+```
+
+When you press Enter, your input typically contains `"PING\n"`. Calling `.trim()` gives you `"PING"`.
+
+#### Your challenge
+
+Modify your existing `tcp_connection()` function.
+
+- Remove the fixed request limit.
+- Wait for keyboard input during each iteration.
+- Respond to `PING` with `PONG`.
+- Respond to unknown commands appropriately.
+- Exit the loop when the user enters `QUIT`.
+
+Use `if`, `else if` and `else` for now.
+
+I'll leave the implementation to you.
+
+**Why are we doing this before TCP?** Because later, we'll replace keyboard input with network input. Much of the logic you're about to write will remain useful.
+
+You're already building the command-processing part of your future Redis server.
+
+</Exchange>
+
+<h2 id="keyboard">Waiting for keyboard input</h2>
+
+<Exchange title="My first attempt at reading commands">
+
+<Mine>
+
+```rust
+pub fn interactive_tcp_connection() {
+    println!("Server started...");
+    let mut request = String::new();
+    let mut inputs = String::new();
+
+    std::io::stdin()
+        .read_line(&mut inputs)
+        .expect("failed to read input");
+
+    std::io::stdin()
+        .read_line(&mut request)
+        .expect("failed to read input");
+
+    let trimmed_request = request.trim();
+    let parsed_input = inputs.trim().parse().expect("Not a number")
+
+    loop {
+        println!("Waiting for Request\n > ");
+        if trimmed_request == "PING" {
+            println!("PONG");
+        } else if trimmed_request == "QUIT" {
+            println!("Client disconnected");
+        } else {
+            println!("Unknown command");
+        }
+        inputs += 1;
+        if inputs == 4 {
+            break;
+        }
+    }
+    println!("Server Stopped");
+}
+```
+
+I was able to do it this much, can you help me out her
+
+</Mine>
+
+You're getting there! You've correctly figured out how to read input, trim it and identify different commands using `if`, `else if` and `else`.
+
+There are **three things we need to fix**. Let's understand them individually.
+
+### 1. Why do we need two input variables?
+
+You've written:
+
+```rust
+let mut request = String::new();
+let mut inputs = String::new();
+```
+
+I'm guessing you're trying to combine our previous counter exercise with this interactive exercise.
+
+Remember, we no longer know how many requests the client will send. The client decides when to disconnect by entering `QUIT`.
+
+So we can remove everything related to `inputs`, `parsed_input` and the counter.
+
+Also, these statements would cause compilation errors.
+
+```rust
+inputs += 1;
+if inputs == 4
+```
+
+Because `inputs` is a `String`, and you're attempting arithmetic and comparison with an integer.
+
+Rust is statically typed, and it won't automatically convert between these types.
+
+### 2. Where should we read the input?
+
+This is the most important part of your exercise.
+
+Look at your current execution flow.
+
+```text
+Server started
+      ↓
+Read input
+      ↓
+Trim input
+      ↓
+┌─── LOOP ──────────────┐
+│                       │
+│  Check command        │
+│  Print response       │
+│                       │
+└───────────↺───────────┘
+```
+
+Suppose the user enters `PING`.
+
+Your program reads it once and keeps processing the same `PING` repeatedly because the input operation sits outside the loop.
+
+What we want is this.
+
+```text
+Server started
+      ↓
+┌─── LOOP ──────────────┐
+│                       │
+│  Create empty string  │
+│  Wait for input       │
+│  Trim input           │
+│  Check command        │
+│  Print response       │
+│                       │
+└───────────↺───────────┘
+```
+
+Move these operations inside your loop.
+
+```rust
+let mut request = String::new();
+
+std::io::stdin()
+    .read_line(&mut request)
+    .expect("Failed to read input");
+
+let trimmed_request = request.trim();
+```
+
+Now, every iteration will wait for fresh input.
+
+### 3. How do we disconnect?
+
+You've written:
+
+```rust
+else if trimmed_request == "QUIT" {
+    println!("Client disconnected");
+}
+```
+
+You're announcing that the client disconnected, but what actually stops the loop?
+
+Remember the keyword you used in your previous exercise? Use it here.
+
+### Your second attempt
+
+I've left the implementation for you to complete.
+
+```rust
+pub fn interactive_tcp_connection() {
+    println!("Server started...");
+
+    loop {
+        println!("Waiting for request...");
+
+        // 1. Create an empty mutable string
+
+        // 2. Read input from the terminal
+
+        // 3. Trim the input
+
+        // 4. Check whether the command is PING
+
+        // 5. Check whether the command is QUIT
+        //    and exit the loop
+
+        // 6. Handle unknown commands
+    }
+
+    println!("Server stopped");
+}
+```
+
+### A little ownership question for you
+
+We're now declaring this variable **inside the loop**.
+
+```rust
+let mut request = String::new();
+```
+
+Imagine the user sends 1,000 commands.
+
+We're creating a new `String` during every iteration.
+
+**What do you think happens to the previous `String` when the next iteration begins? Will all 1,000 strings remain in memory?**
+
+Think back to our conversation about ownership and scope. You're about to see how those concepts apply to an actual running program.
+
+<Note>
+
+This first attempt is intentionally preserved with its compiler errors. The numeric parse is missing a semicolon and a target type. The exercise only needs the one request string.
+
+</Note>
+
+</Exchange>
+
+<Exchange title="The line I spotted outside the loop">
+
+<Mine>
+
+oh i got it.didn't see the code, just saw you input is present outside the loo
+
+</Mine>
+
+Exactly! 😄 You identified the problem yourself just by thinking about the execution flow.
+
+That's a valuable debugging habit.
+
+Whenever you're writing a loop, ask yourself two questions:
+
+- What should happen only once?
+- What should happen during every iteration?
+
+Go ahead and fix it yourself without looking at my previous code.
+
+Once you're done, test it with `PING`, `HELLO`, `PING`, and `QUIT` in that order and share your implementation.
+
+Then we'll explore something interesting about how Rust manages the memory of your `request` variable during each iteration.
+
+</Exchange>
+
+<Exchange title="PING, PONG and QUIT from the keyboard">
+
+<Mine>
+
+```rust
+pub fn interactive_tcp_connection() {
+    println!("Server started...");
+    loop {
+        let mut request = String::new();
+        println!("Waiting for Request");
+
+        std::io::stdin()
+            .read_line(&mut request)
+            .expect("failed to read input");
+
+        let mut trimmed = request.trim();
+
+        if trimmed == "PING" {
+            println!("PONG");
+        } else if trimmed == "QUIT" {
+            println!("Client disconnected");
+            break;
+        } else {
+            println!("{trimmed}");
+            println!("Unknown command");
+        }
+    }
+    println!("Server Stopped");
+}
+```
+
+</Mine>
+
+**You got it!** Your interactive server simulation now works correctly for the commands we discussed.
+
+You've solved the problem without needing a counter, and the client now controls when the loop terminates.
+
+### Code review
+
+<table>
+  <thead>
+    <tr><th>Component</th><th>Review</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Creating `request` inside the loop</td><td>✅ Correct</td></tr>
+    <tr><td>Reading input inside the loop</td><td>✅ Correct</td></tr>
+    <tr><td>Trimming the input</td><td>✅ Correct</td></tr>
+    <tr><td>Handling `PING`</td><td>✅ Correct</td></tr>
+    <tr><td>Handling `QUIT` with `break`</td><td>✅ Correct</td></tr>
+    <tr><td>Handling unknown commands</td><td>✅ Correct</td></tr>
+  </tbody>
+</table>
+
+There's one small improvement.
+
+```rust
+let mut trimmed = request.trim();
+```
+
+You can remove `mut` here.
+
+```rust
+let trimmed = request.trim();
+```
+
+You're never reassigning `trimmed`, so Rust doesn't require it to be mutable.
+
+One edge case for later is that `read_line()` returns `Ok(0)` when standard input closes. Your current loop would repeatedly print `Unknown command` in that situation. We'll explore that when we learn how to detect a disconnected TCP client.
+
+### Now let's understand what you've actually built
+
+```text
+          Your Rust Program
+                  │
+          ┌───────▼────────┐
+          │ Wait for input │◄─────────┐
+          └───────┬────────┘          │
+                  │                   │
+          ┌───────▼────────┐          │
+          │ Parse command  │          │
+          └───────┬────────┘          │
+                  │                   │
+        ┌─────────┼─────────┐         │
+        ▼         ▼         ▼         │
+      PING      QUIT     UNKNOWN      │
+        │         │         │         │
+       PONG     break     Error       │
+        │         │         │         │
+        └─────────┼─────────┴─────────┘
+                  ▼
+             Server stops
+```
+
+You're already implementing the basic request-response cycle used by Redis. Currently, your keyboard provides the input. Eventually, a TCP connection will provide it.
+
+### Let's explore ownership using your own code
+
+Look closely at these two statements.
+
+```rust
+let mut request = String::new();
+```
+
+```rust
+let trimmed = request.trim();
+```
+
+Interestingly, these two variables have different types.
+
+<table>
+  <thead>
+    <tr><th>Variable</th><th>Rust type</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`request`</td><td>`String`</td></tr>
+    <tr><td>`trimmed`</td><td>`&str`</td></tr>
+  </tbody>
+</table>
+
+This brings us to one of the most important concepts in Rust — **borrowing**.
+
+Before I explain it, I want you to make a prediction.
+
+Suppose I enter `PING` and press Enter.
+
+```text
+request = "PING\n"
+trimmed = "PING"
+```
+
+**Do you think Rust allocates separate memory to store `"PING"` when we call `request.trim()`?**
+
+- **A.** Yes, it creates another string containing the trimmed value.
+- **B.** No, it references a portion of the original string's memory.
+
+What do you think, and why?
+
+<Note>
+
+The keyboard program simulates one conversation. Its `QUIT` branch exits the whole simulation. A server could end just that conversation and keep its listener open for the next client.
+
+</Note>
+
+</Exchange>
+
+<h2 id="slices">What does trim() borrow?</h2>
+
+<Exchange title="My guess about a second string">
+
+<Mine>
+
+A Yes it create another string since we are not operating on the pointer. if we use request instead of request.trim() the initial request will not have any value, it would have lent the value to trimmed
+
+</Mine>
+
+I like that you're thinking about pointers and ownership transfer. You've identified an important distinction, but the correct answer is **B**.
+
+Let's understand why using your own code.
+
+### 1. What happens when you call `request.trim()`?
+
+Suppose you enter `PING` and press Enter.
+
+```rust
+let trimmed = request.trim();
+```
+
+Here's a simplified representation of memory.
+
+```text
+                 Heap Memory
+              ┌───┬───┬───┬───┬────┐
+              │ P │ I │ N │ G │ \n │
+              └───┴───┴───┴───┴────┘
+                ▲
+                │
+request ────────┤   Length = 5  (String)
+                │
+trimmed ────────┘   Length = 4  (&str)
+```
+
+Both refer to the same underlying bytes.
+
+- `request` owns the allocated memory.
+- `trimmed` borrows a portion of that memory.
+- No additional heap allocation is required.
+
+This is called a **string slice**.
+
+### 2. But where is the `&` symbol?
+
+You made a very reasonable observation about pointers.
+
+Look at the actual function signature of `trim()` in Rust.
+
+```rust
+pub fn trim(&self) -> &str
+```
+
+Notice the `&self`?
+
+Rust automatically borrows the receiver when calling this method. That's why you don't have to explicitly write `&` yourself.
+
+### 3. What if we directly assign `request`?
+
+You mentioned this scenario.
+
+```rust
+let trimmed = request;
+```
+
+Now something very different happens. **Ownership is transferred.**
+
+```text
+Before assignment
+
+request ──────────► "PING\n"
+
+
+After assignment
+
+request             (invalidated)
+
+trimmed ──────────► "PING\n"
+```
+
+The original variable becomes unusable. Rust calls this a **move**.
+
+Let's compare three operations.
+
+<table>
+  <thead>
+    <tr><th>Code</th><th>Operation</th><th>Can we still use `request`?</th><th>Copies string data?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`let a = request;`</td><td>Move</td><td>No</td><td>No</td></tr>
+    <tr><td>`let a = &request;`</td><td>Borrow</td><td>Yes</td><td>No</td></tr>
+    <tr><td>`let a = request.clone();`</td><td>Clone</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>`let a = request.trim();`</td><td>Borrow a slice</td><td>Yes</td><td>No</td></tr>
+  </tbody>
+</table>
+
+### Your next experiment 🔬
+
+Inside your existing program, try these two experiments separately.
+
+**Experiment 1**
+
+```rust
+let trimmed = request.trim();
+
+println!("Original: {request:?}");
+println!("Trimmed: {trimmed:?}");
+```
+
+**Experiment 2**
+
+```rust
+let trimmed = request;
+
+println!("Original: {request:?}");
+println!("Trimmed: {trimmed:?}");
+```
+
+The `:?` formatting makes otherwise invisible characters like `\n` visible.
+
+Run both experiments using `cargo run` and observe what the Rust compiler tells you.
+
+I especially want you to read the compiler's message in the second experiment. Understanding that error will teach you a great deal about Rust ownership.
+
+<Note>
+
+In `let trimmed = request;`, Rust moves the `String`. The move example deliberately fails to compile when it tries to use `request` again. The binding `let trimmed = request.trim();` borrows the string instead.
+
+</Note>
+
+</Exchange>
+
+<Exchange title="Why did hello print on two lines?">
+
+<Mine>
+
+What about this run
+
+**Terminal excerpt**
+
+```text
+hello
+hello
+Unknown command
+Waiting for Request
+^C
+```
+
+</Mine>
+
+This run is correct! You've successfully demonstrated **borrowing in Rust**.
+
+I noticed you tried something interesting on line 19.
+
+```rust
+println!("{request}{trimmed}");
+```
+
+And your terminal produced:
+
+```text
+hello
+hello
+Unknown command
+```
+
+But here's something worth investigating.
+
+**Why did it print `hello` on two separate lines when you wrote a single `println!()` without any spaces between the variables?**
+
+Because internally, your variables contain these values.
+
+```text
+request = "hello\n"
+trimmed = "hello"
+```
+
+The newline character from pressing Enter is still present in `request`.
+
+### Let's actually inspect the memory
+
+Since you were curious about pointers earlier, Rust lets us inspect them directly.
+
+Replace your print statement with these four lines.
+
+```rust
+println!("Original: {request:?}");
+println!("Trimmed: {trimmed:?}");
+
+println!("Original address: {:p}", request.as_ptr());
+println!("Trimmed address: {:p}", trimmed.as_ptr());
+```
+
+Run the program and enter `hello` without any leading spaces.
+
+You should see something similar to this.
+
+```text
+Original: "hello\n"
+Trimmed: "hello"
+
+Original address: 0x600001234560
+Trimmed address: 0x600001234560
+```
+
+The actual addresses will vary on your machine.
+
+This time, you'll be able to observe that both strings start at the same memory address.
+
+### A few observations from your screenshot
+
+- `unused_mut` warning — Remove `mut` from `trimmed`.
+- `tcp_connection is never used` — You've commented out its invocation in `main.rs`.
+- Exit code `130` — You stopped the program using `Ctrl+C`. Try entering `QUIT` instead to exercise your own shutdown logic.
+
+### A little experiment for your curiosity
+
+After trying `hello`, enter the same word with three leading spaces.
+
+```text
+   hello
+```
+
+**Do you think `request.as_ptr()` and `trimmed.as_ptr()` will still return the same memory address?**
+
+Make a prediction before running it. This experiment will help you understand exactly how Rust string slices work.
+
+</Exchange>
+
+<Exchange title="Comparing the two addresses">
+
+<Mine>
+
+yes they are actually from a same address and I understood the string slicing now..It's just like the othe programming languages
+
+</Mine>
+
+Exactly! Slicing is a familiar concept across many programming languages. Since you've worked with Go, you'll find similarities with Go slices.
+
+What makes Rust particularly interesting is how it enforces **ownership, borrowing and memory safety at compile time**.
+
+One small detail about our experiment. If you enter `hello`, both addresses should match. If you enter three leading spaces before `hello`, the trimmed slice should start three bytes ahead.
+
+```text
+Memory address   100 101 102 103 104 105 106 107 108
+                  │   │   │   │   │   │   │   │   │
+Memory           [ ][ ][ ][h][e][l][l][o][\n]
+                  ▲        ▲
+               request   trimmed
+```
+
+Both still share the same underlying allocation.
+
+### Look at how far you've come already
+
+- ✅ Variables and mutability
+- ✅ Functions and modules
+- ✅ Loops and break
+- ✅ Standard input and blocking operations
+- ✅ Ownership and borrowing
+- ✅ Strings and string slices
+- ✅ Memory addresses
+- ✅ Interactive command processing
+
+### Next up — Your first real TCP listener
+
+I think you're ready to move beyond keyboard input.
+
+Remember this statement from your existing program?
+
+```rust
+std::io::stdin()
+```
+
+We're going to start exploring another part of Rust's standard library.
+
+```rust
+std::net::TcpListener
+```
+
+But before we write anything, let's connect everything we've learned.
+
+**Why do you think Rust provides TCP networking functionality inside its standard library?**
+
+When you call `TcpListener::bind()`, who do you think actually performs the underlying networking operation?
+
+- **A.** The Rust compiler
+- **B.** The operating system's kernel
+- **C.** The Rust application implements TCP from scratch
+
+Think back to our very first conversation about TCP servers.
+
+</Exchange>
+
+<Exchange title="Which spaces does trim() remove?">
+
+<Mine>
+
+gotcha!! that's is the job of trim right - remove the unncessary whitespaces
+
+</Mine>
+
+Exactly! `trim()` excludes unnecessary whitespace from the **beginning and end** of a string.
+
+This includes spaces, tabs (`\t`), newlines (`\n`) and carriage returns (`\r`).
+
+<table>
+  <thead>
+    <tr><th>Original string</th><th>After `trim()`</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>`"   PING"`</td><td>`"PING"`</td></tr>
+    <tr><td>`"PING   "`</td><td>`"PING"`</td></tr>
+    <tr><td>`"  PING\n"`</td><td>`"PING"`</td></tr>
+    <tr><td>`"\tPING\r\n"`</td><td>`"PING"`</td></tr>
+    <tr><td>`"  SET name Priya  "`</td><td>`"SET name Priya"`</td></tr>
+  </tbody>
+</table>
+
+Notice that whitespace **between words is preserved**.
+
+Rust also provides three variations:
+
+- `trim()` — Both ends
+- `trim_start()` — Beginning only
+- `trim_end()` — End only
+
+And as you've just discovered, all three return borrowed string slices (`&str`) without modifying the original string or allocating new string data.
+
+</Exchange>
+
+<Slice />
+
+<Note>
+
+In a repeat run of `hello-rust/src/interactive_tcp.rs`, the two addresses matched for `hello`. With three leading spaces, the slice started three bytes farther into the same buffer. Each of those spaces takes one byte in UTF-8. Try both inputs, then type `QUIT` to exit the loop.
+
+</Note>
+
+</Conversation>
+
+<h2 id="next">Back to Redis</h2>
+
+The Rust code I ran reads from the keyboard. In the two-terminal demo, Netcat handled the socket and a person typed `+PONG`. I still want to write the Rust listener myself.
+
+The first thing I’ll take with me is the difference between a line of text and a Redis request. In my keyboard exercise I can trim the line. In a Redis bulk string, spaces can belong to the value. I’ll need to read the number of bytes the [Redis protocol](https://redis.io/docs/latest/develop/reference/protocol-spec/) specifies.
+
+That brings me back to [my two-client experiment](/#try-it). If the first client sends `SET journal:name Ada` and quits, who owns `Ada` when the second client asks for it?
