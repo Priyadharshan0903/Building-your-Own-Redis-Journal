@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pages, entries, displayDate } from '../content/index.mjs'
+import { indexEntry, searchJournal } from '../content/search.mjs'
 import { inspectCounter } from '../components/counter-model.mjs'
 
 test('the counter has the same value before expiration but different deadlines', () => {
@@ -86,4 +87,32 @@ test('each tabbed example pairs Rust source with saved output', () => {
       assert.ok(fences.every(match => match[2].trim().length > 0), entry.slug)
     }
   }
+})
+
+const searchIndex = pages.map(page => indexEntry(page,
+  readFileSync(new URL('../content/' + page.slug + '.mdx', import.meta.url), 'utf8')))
+
+test('empty search lists the current outline and every page in reading order', () => {
+  for (const page of searchIndex) {
+    const hits = searchJournal(searchIndex, page.href, ' ')
+    assert.ok(page.sections.length > 0)
+    assert.deepEqual(hits.map(hit => hit.href), [
+      ...page.sections.map(s => '#' + s.id), ...pages.map(p => p.href),
+    ])
+  }
+})
+
+test('search opens the relevant section even from another entry', () => {
+  const hits = searchJournal(searchIndex, '/', '  READ_LINE  ')
+  assert.ok(hits.some(hit => hit.href === '/request-loop/#keyboard' && hit.excerpt.includes('read_line')))
+  assert.equal(searchJournal(searchIndex, '/request-loop/', 'heartbeat')[0].href, '#idle')
+  assert.ok(searchJournal(searchIndex, '/', 'trim()').some(hit => hit.href === '/string-slices/#borrow'))
+  assert.equal(searchJournal(searchIndex, '/', 'noSuchMethod()').length, 0)
+})
+
+test('search prioritises title matches and avoids partial matches such as keeping for PING', () => {
+  const hits = searchJournal(searchIndex, '/request-loop/', 'ping')
+  assert.equal(hits[0].title, 'Who answers PING?')
+  assert.ok(!hits.some(hit => hit.href === '/expiration/#under-the-hood'))
+  assert.ok(!hits.some(hit => hit.href === '#ownership'))
 })

@@ -1,4 +1,4 @@
-# Redis Journal
+# Priyadharshan’s Journal
 
 An engineering journal on building Redis in Rust. Read the first case study on the home page or browse [all entries](http://127.0.0.1:8823/entries/) by date. The series covers clients, TCP, command loops, borrowed slices and expiry.
 
@@ -14,6 +14,8 @@ npm run dev
 Open [the journal](http://127.0.0.1:8823/). To preview a production build, stop the development server, run `npm run check` and then `npm start`. The separate study notebook uses port 8822.
 
 On wide screens the left margin shows the reading order. Ferris walks across the header as you scroll. At the start, a raised arrow leads to the previous chapter. At the flag, a matching arrow leads to the next chapter or the study plan after the last entry. The journal respects your system’s reduced motion preference.
+
+Press ⌘ K on macOS or Ctrl K on Windows and Linux to search the journal. Use the arrow keys to choose a result and Enter to open it. Search includes section titles, paragraphs and code from all published MDX pages. The index is built locally and queries stay in the browser.
 
 ## Write an entry
 

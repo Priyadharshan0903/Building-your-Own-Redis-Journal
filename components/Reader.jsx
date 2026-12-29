@@ -2,14 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, Link2, Maximize2,
-  Minimize2, Moon, NotebookPen, Search, Sun, X,
+  ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Link2, Maximize2,
+  Minimize2, Moon, NotebookPen, Sun,
 } from 'lucide-react'
 import { pages, entries, displayDate } from '../content/index.mjs'
 import JournalArt, { JournalMark } from './JournalArt'
 import FerrisTrail from './FerrisTrail'
+import JournalSearch from './JournalSearch'
 
 // Keep bookmarks from the original single lesson working.
 const moved = {
@@ -151,24 +152,20 @@ function Article({ index, headings, focus, setFocus, children }) {
   )
 }
 
-export default function Reader({ children }) {
+export default function Reader({ children, searchIndex }) {
   const path = usePathname()
   const router = useRouter()
   const index = pages.findIndex(item => item.href === path || item.href === path + '/')
   const entry = pages[index]
-  const dialog = useRef(null)
   const [dark, setDark] = useState(false)
   const [focus, setFocus] = useState(false)
-  const [headings, setHeadings] = useState([])
-  const [query, setQuery] = useState('')
+  const headings = searchIndex[index]?.sections
 
   useEffect(() => {
     const hash = window.location.hash.slice(1)
     if (entry?.slug === 'tcp-and-rust' && Object.hasOwn(moved, hash)) {
       router.replace(moved[hash])
     }
-    setHeadings(Array.from(document.querySelectorAll('article h2[id]'),
-      (h) => ({ id: h.id, text: h.textContent })))
   }, [entry, router])
 
   useEffect(() => {
@@ -176,10 +173,7 @@ export default function Reader({ children }) {
       setDark(localStorage.getItem('redis-journal-theme') === 'dark')
     } catch {}
     function keys(event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        dialog.current?.showModal()
-      } else if (event.key === 'Escape' && !dialog.current?.open) {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
         setFocus(false)
       }
     }
@@ -193,26 +187,34 @@ export default function Reader({ children }) {
     } catch {}
     setDark(!dark)
   }
-  const close = () => dialog.current?.close()
-  const matches = text => text.toLowerCase().includes(query.trim().toLowerCase())
-  const results = pages.filter(p => matches([p.title, p.tab, p.subject, p.description,
-    ...p.sources.map(([name]) => name)].join(' ')))
-  const sections = headings.filter(h => matches(h.text))
 
   return (
     <div className={'paper' + (dark ? ' dark' : '') + (focus && entry ? ' focus' : '')}>
       <a href="#lesson" className="skip">Skip to content</a>
       <header className="masthead">
         <div>
-          <Link className="brand" href="/"><JournalMark />Redis Journal</Link>
+          <Link className="brand" href="/">
+            <JournalMark />
+            <span>Priyadharshan’s <em>Journal</em></span>
+          </Link>
           <FerrisTrail key={path} previous={pages[index - 1]} next={entry && pages[index + 1]} />
           <nav aria-label="Journal">
-            <Link href="/entries/" aria-current={path?.startsWith('/entries') ? 'page' : undefined}>All entries</Link>
+            <Link href="/entries/" aria-label="All entries" aria-current={path?.startsWith('/entries') ? 'page' : undefined}>
+              <BookOpen aria-hidden="true" /><span>All entries</span>
+            </Link>
             <Link href="/roadmap/" aria-current={entry?.slug === 'roadmap' ? 'page' : undefined}>Study plan</Link>
           </nav>
-          <button title="Search (⌘K)" aria-label="Search journal" onClick={() => dialog.current.showModal()}>
-            <Search />
-          </button>
+          <a className="repo-star" href="https://github.com/Priyadharshan0903/Building-your-Own-Redis-Journal"
+            target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub"
+            title="Star this private repository on GitHub (opens in a new tab)">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffdb69" stroke="#553a23"
+              strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="m12 2 3.2 6.5 7.1.9-5.1 5.2 1.3 7-6.6-3.4-6.4 3.2 1-7-4.9-5 7.1-1Z"/>
+              <path d="m8 11 2.4-.4 1.3-2.7" fill="none" stroke="#fff6ce"/>
+            </svg>
+            <span>Star on GitHub</span>
+          </a>
+          <JournalSearch index={searchIndex} current={entry?.href} />
           <button title={dark ? 'Light paper' : 'Dark paper'} aria-label={dark ? 'Light paper' : 'Dark paper'} onClick={toggleTheme}>
             {dark ? <Sun /> : <Moon />}
           </button>
@@ -223,22 +225,6 @@ export default function Reader({ children }) {
           {children}
         </Article>
       ) : children}
-      <dialog ref={dialog} aria-label="Search journal" onClose={() => setQuery('')}
-        onClick={e => { if (e.target === dialog.current) close() }}>
-        <div>
-          <div className="dialog-title">
-            <Search /> Search journal
-            <button aria-label="Close" onClick={close}><X /></button>
-          </div>
-          <input aria-label="Search entries" placeholder="Find an entry or section" autoFocus
-            value={query} onChange={e => setQuery(e.target.value)} />
-          {sections.length > 0 && <p>In this entry</p>}
-          {sections.map(h => <a key={h.id} href={'#' + h.id} onClick={close}>{h.text}</a>)}
-          {results.length > 0 && <p>Journal</p>}
-          {results.map(p => <Link href={p.href} key={p.href} onClick={close}>{p.title}</Link>)}
-          {!results.length && !sections.length && <p role="status">No matches found.</p>}
-        </div>
-      </dialog>
     </div>
   )
 }
