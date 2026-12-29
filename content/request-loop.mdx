@@ -1,0 +1,109 @@
+import { RequestLoop } from '../components/LessonDemos'
+
+<RequestLoop />
+
+<h2 id="loop">Printing “waiting” takes no time</h2>
+
+A `for` loop can visit the values in `1..=3`. A client might send three commands, three thousand, or none. Rust’s `loop` repeats until you leave it. The keyword `break` gives you a way out.
+
+Here’s a small simulation. Read it once and predict how many requests it will print. Then try it in a Rust practice project by calling the function from `main()`.
+
+```rust
+pub fn tcp_connection() {
+    println!("Server started...");
+    let mut i = 1;
+    loop {
+        if i == 4 {
+            println!("Client disconnected");
+            break;
+        }
+        println!("Waiting for request...");
+        println!("Processing request {i}");
+        i += 1;
+    }
+    println!("Server Stopped");
+}
+```
+
+The first three passes print requests 1, 2 and 3. On the fourth pass, `break` exits the loop before it prints another request. Execution continues at the line that prints `Server Stopped`.
+
+Now look for the instruction that makes the program wait. There isn’t one. Each `println!` writes a message and the loop moves on. To experience a real wait, replace the counter with input from the keyboard.
+
+<h2 id="keyboard">Read once or read every time?</h2>
+
+Start with these lines. Put them **inside the loop**, just after the waiting message.
+
+```rust
+let mut request = String::new();
+let bytes_read = std::io::stdin()
+    .read_line(&mut request)
+    .expect("failed to read input");
+```
+
+`String::new()` creates an empty string. The word `mut` lets its contents change. Passing `&mut request` lends the string to `read_line` so it can append what you type.
+
+On success the call returns the number of bytes read. For this small exercise, `.expect(...)` stops the program with a message if the read fails.
+
+In a terminal, this call normally waits until you press Enter. While it waits, the operating system can put the thread to sleep. This is a **blocking read**.
+
+Try tracing the opposite arrangement on paper. If you read once before the loop, then type `PING`, which line asks for the next command? Without another read, every pass sees the same input.
+
+<h2 id="commands">Give the client control</h2>
+
+Replace the counter and its stopping condition. Try writing the branches yourself before reading the example below. Make `PING` print `PONG`, let `QUIT` leave the loop, and handle any other input with `Unknown command`.
+
+One more case matters. A successful read of zero bytes means the input has ended. On a Mac, you can try this with Control-D on an empty line. Pressing Enter on an empty line still supplies a newline byte.
+
+```rust
+fn main() {
+    println!("Server started...");
+    loop {
+        println!("Waiting for Request");
+        let mut request = String::new();
+        let bytes_read = std::io::stdin()
+            .read_line(&mut request)
+            .expect("failed to read input");
+
+        if bytes_read == 0 {
+            break;
+        }
+
+        let trimmed = request.trim();
+        if trimmed == "PING" {
+            println!("PONG");
+        } else if trimmed == "QUIT" {
+            println!("Client disconnected");
+            break;
+        } else {
+            println!("Unknown command");
+        }
+    }
+    println!("Server Stopped");
+}
+```
+
+Run `cargo run` and enter `PING`, `HELLO`, `PING` and `QUIT` on separate lines. Pause for a few seconds between two commands. The program should wait quietly. This exercise uses standard input. It opens no network port.
+
+<h2 id="ownership">What keeps a connection alive?</h2>
+
+The `String` belongs to one pass through the loop. Rust drops it as execution leaves that pass. The next pass gets a fresh string. A long session can process thousands of commands without keeping thousands of strings.
+
+Consider a function that receives ownership of a stream.
+
+```rust
+fn handle_client(stream: std::net::TcpStream) {
+    println!("Client connected!");
+}
+```
+
+The function prints once and returns. Rust drops the stream as it leaves scope. If this was the last handle to the socket, the server closes its end even if the client still has work to do.
+
+A useful arrangement follows from those two lifetimes. **Keep the stream for the conversation. Keep the input buffer for the command.** A loop inside the handler can keep reading until the peer closes its sending side, an error ends the session, or the server decides to stop.
+
+<h2 id="idle">What if the client goes quiet?</h2>
+
+Suppose the server expects a heartbeat every 20 seconds. A client sends `SET` at second 0, `GET` at second 8 and another `SET` at second 16. It never sends `PING`. Would you disconnect it at second 20?
+
+A heartbeat policy can require an explicit signal. An idle timeout can count ordinary commands as activity. Neither policy causes a function to wait on its own. The loop still has to perform the next read.
+
+One detail remains. Pressing Enter adds a newline, yet the condition `trimmed == "PING"` succeeds. [Where did that byte go?](/string-slices/)

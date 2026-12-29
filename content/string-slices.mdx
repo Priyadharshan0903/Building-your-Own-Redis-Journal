@@ -1,0 +1,88 @@
+import { Slice } from '../components/LessonDemos'
+
+<Slice />
+
+<h2 id="slices">One print statement, two lines</h2>
+
+In the [keyboard exercise](/request-loop/#commands), put this line just after `let trimmed = request.trim();`. Type `hello` and press Enter.
+
+```rust
+println!("{request}{trimmed}");
+```
+
+There’s no space between the two placeholders. You might expect `hellohello`. Here’s what the print statement produces.
+
+```text
+hello
+hello
+```
+
+The first line break is already in `request`. The second comes from `println!`. Use Rust’s debug formatting to make the hidden character visible.
+
+```rust
+println!("Original: {request:?}");
+println!("Trimmed: {trimmed:?}");
+```
+
+```text
+Original: "hello\n"
+Trimmed: "hello"
+```
+
+The original still contains the newline. So where did Rust store the shorter version?
+
+<h2 id="borrow">A different view of the same bytes</h2>
+
+A `String` owns its buffer. A string slice, written `&str`, describes a borrowed part of a string using a starting address and a length in bytes. The method `trim()` returns a slice. The method takes `&self`, so Rust automatically borrows the string for the call. That’s why you don’t have to write an explicit `&` in `request.trim()`.
+
+For `"hello\n"`, both views begin at the letter h. The original text has six bytes. The slice covers five. No second copy of the letters is needed.
+
+```rust
+println!("Original address: {:p}", request.as_ptr());
+println!("Trimmed address: {:p}", trimmed.as_ptr());
+```
+
+Run this twice. First type `hello`, then type three spaces followed by `hello`. Compare the two addresses **within each run**.
+
+In the first case they match. In the second, the slice starts three bytes later because each leading space takes one byte. Both slices read `hello`. The diagram above shows the offsets so you can repeat the experiment without depending on a particular memory address.
+
+<h2 id="whitespace">Which spaces matter?</h2>
+
+`trim()` skips whitespace at both ends. That includes spaces, tabs, carriage returns and newlines. It preserves the spaces between words. Use `trim_start()` or `trim_end()` to trim only one end.
+
+```rust
+let input = "  SET name Priya  ";
+assert_eq!(input.trim(), "SET name Priya");
+assert_eq!(input.trim_start(), "SET name Priya  ");
+assert_eq!(input.trim_end(), "  SET name Priya");
+```
+
+<h2 id="move">Borrow, move or copy?</h2>
+
+Try each of these lines separately in place of the assignment to `trimmed`. Keep the print statement that uses both variables.
+
+```rust
+let trimmed = request.trim();
+```
+
+This borrows a slice, so you can still read `request` while the slice is in use.
+
+```rust
+let trimmed = request;
+```
+
+This moves the `String`. Rust now treats `trimmed` as its owner. Trying to print `request` again produces a compile error about a moved value. The move itself leaves the newline in the string.
+
+```rust
+let trimmed = request.trim().to_owned();
+```
+
+This creates an independent `String` containing the trimmed text. It can outlive the input buffer.
+
+<h2 id="next">What a database needs to keep</h2>
+
+Imagine a server borrowing the value `Ada` from a request buffer. The next command will overwrite that buffer. A reference into it can’t serve as the database’s only copy of the value. One straightforward Rust design gives the stored value its own allocation.
+
+There’s a second catch. In RESP, a bulk string starts with its byte length. A value such as `"  Ada  "` can deliberately include those spaces. Trimming it would change the data. A parser must respect the declared length.
+
+Once the value belongs to the database, a new question arises. [When should the database forget it?](/expiration/)

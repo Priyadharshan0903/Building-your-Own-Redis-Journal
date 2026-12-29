@@ -1,38 +1,52 @@
 import WritePath from '../components/WritePath'
 
-I want to build a database in Rust. Before I write the server, I want to understand what Redis does with a single command.
-
-<h2 id="one-write">Follow one write</h2>
-
-Suppose I type `SET name Ada` in one terminal. What has to happen before a second terminal can read that name?
-
 <WritePath />
 
-Both clients talk to the same server. Once Redis has applied the write, a later `GET name` on that server can see `Ada`. The first terminal can disconnect and the value will still be there, provided the key hasn’t changed and the server is still running.
+<h2 id="one-write">Where does Ada live?</h2>
 
-<h2 id="why-rust">Why I picked this project</h2>
+Open two terminals on the same computer. In the first, ask Redis to remember the name Ada. Close that terminal. In the second, ask Redis for the name.
 
-I come from Node.js and have some experience with Go. I could work through Rust exercises in isolation, but I’d have more fun building something I can talk to with a real client.
+Before running anything, pick a place where the name might live. Is it in the terminal, in the connection between the programs, or in Redis itself?
 
-Take that name. The bytes arrive in a buffer that the server will want to reuse. Who owns the value after the next command arrives? That’s the kind of question I want to have in mind when I get to ownership in Rust.
+The easiest way to tell is to change just one thing. Close the first client while the server keeps running.
 
-<h2 id="try-it">Try it in two terminals</h2>
+<h2 id="try-it">Try it with two clients</h2>
 
-On a disposable Redis instance, connect two copies of `redis-cli` to the same database. Use a fresh key. Run the first two commands in one terminal.
+Use a disposable Redis instance for this exercise. Connect both terminals to the same server and database with `redis-cli`. Choose an unused key so the exercise won’t replace an existing value.
+
+In the first terminal, enter these commands one at a time. Wait for `OK` before quitting.
 
 ```text
 SET journal:name Ada
 QUIT
 ```
 
-Then run this in the other terminal.
+In the second terminal, enter one command.
 
 ```text
 GET journal:name
 ```
 
-The expected reply is `"Ada"`. Closing a client and restarting a server are different experiments. A successful `SET` alone tells me very little about which writes would survive a crash.
+The expected reply is `"Ada"`. If you see `(nil)`, check that both clients used the same port, database and spelling of the key.
 
-<h2 id="next-question">My next question</h2>
+**The server owns the stored value.** Closing a client ends that client’s connection. Redis still has a process running with a collection of keys in memory. That collection is called the **keyspace**.
 
-What if I want Redis to forget the value after ten seconds? If I change the value halfway through, does the timer survive? I’ve put both cases in the [expiration experiment](/expiration/).
+<h2 id="why-rust">Follow one write</h2>
+
+Think of a function call you might write in a program.
+
+```rust
+set("name", "Ada");
+```
+
+What if the function you need runs inside another process? The two programs need a way to exchange the command name, its arguments and the result.
+
+The Redis client encodes `SET`, `name` and `Ada` into bytes. The server reads those bytes, identifies the command, stores the value and replies. A TCP connection carries the bytes in both directions. The Redis protocol tells each program how to interpret them.
+
+Rust gives this example a second question. The server will want to reuse the memory where it received the command. How can it keep Ada after the next request arrives? [String slices](/string-slices/) will give us the vocabulary to answer that.
+
+<h2 id="next-question">Three ways to lose a name</h2>
+
+Closing the client leaves the stored value alone. Letting an [expiry deadline](/expiration/) pass makes the key disappear. Restarting Redis is a separate experiment whose outcome depends on what Redis saved to disk.
+
+First, take storage out of the picture. A command called `PING` needs no key at all. It gives us a way to see [who is listening on the other end](/tcp-and-rust/).

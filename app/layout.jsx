@@ -1,11 +1,10 @@
-import '@fontsource-variable/inter'
+import '@fontsource/patrick-hand/latin-400.css'
 import './journal.css'
 import Reader from '../components/Reader'
 
 export const metadata = {
   title: { default: 'Redis Journal', template: '%s · Redis Journal' },
-  description:
-    'Priyadharshan’s engineering journal about learning Redis and building a server in Rust.',
+  description: 'An illustrated introduction to Redis, TCP connections and Rust.',
 }
 
 export default function Layout({ children }) {

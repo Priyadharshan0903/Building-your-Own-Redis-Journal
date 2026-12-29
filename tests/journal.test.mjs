@@ -45,3 +45,19 @@ test('every page has a unique route, real sections and working internal links', 
     }
   }
 })
+
+test('the book keeps the overview first and the study plan last', () => {
+  assert.equal(pages[0].href, '/')
+  assert.equal(pages.at(-1).href, '/roadmap/')
+  assert.equal(new Set(pages.map(page => page.tab)).size, pages.length)
+  for (const page of pages) {
+    assert.ok(page.title && page.description && page.tab)
+    assert.ok(page.href.endsWith('/'))
+    assert.ok(page.sources.length > 0)
+  }
+})
+
+test('the command at three seconds changes the deadline immediately', () => {
+  assert.deepEqual(inspectCounter('INCR', 3), { value: '2', ttl: 7 })
+  assert.deepEqual(inspectCounter('SET', 3), { value: '2', ttl: -1 })
+})

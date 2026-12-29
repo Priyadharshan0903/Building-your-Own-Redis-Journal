@@ -1,21 +1,29 @@
-I’ll study Redis first. Each stage ends with something I can demonstrate, so I can tell when I’m ready to move on.
+import { Plan } from '../components/LessonDemos'
 
-<h2 id="redis">Now · Redis behavior</h2>
+<Plan />
 
-Follow [a single write](/#one-write) and compare [two ways to update a counter](/expiration/). Next, I want to explain the difference between an empty string and a missing key using the bytes a client receives.
+<h2 id="redis">1. Separate the client from the data</h2>
 
-<h2 id="internals">Next · Redis internals</h2>
+Start with [two clients and one key](/#try-it). Predict the reply to `GET journal:name` before closing the first connection. Keep a short transcript of the prediction and the actual reply.
 
-Trace a request through the event loop, the protocol parser and the keyspace. Use two clients to see which operations can interleave. Find the code responsible for each observation.
+Repeat the [expiration experiment](/expiration/). Explain why changing the value can also change the lifetime of a key.
 
-<h2 id="durability">Later · Persistence and recovery</h2>
+<h2 id="internals">2. Follow the bytes</h2>
 
-Write a known set of keys to a disposable instance. Compare what survives a restart under different snapshot and append-only log settings.
+Capture the [three lines of PING](/tcp-and-rust/#two-terminals). Write the line endings explicitly and split the request in two places. Mark the first byte at which you can be sure the command is complete.
 
-<h2 id="rust">Later · Rust foundations</h2>
+Follow a single write through a specific Redis source version. Locate the event loop, parser, command handler, keyspace and reply. Draw a line between each pair of steps you can explain.
 
-Write a small command parser. Split the input at every byte boundary and check that the parser can distinguish an incomplete command from an invalid one.
+<h2 id="durability">3. Separate a disconnect from a restart</h2>
 
-<h2 id="server">Later · A server of my own</h2>
+Use a disposable Redis instance. Record the persistence settings, write a value, and predict what will survive a controlled restart. Compare that result with the earlier two-client experiment. A restart affects the process that owns the data.
 
-Connect with `redis-cli`, then make `PING`, `SET` and `GET` work across two connections. Compare the replies with Redis before adding expiry or running benchmarks.
+<h2 id="rust">4. Build a command reader</h2>
+
+Start with the [keyboard loop](/request-loop/) and [borrowed slices](/string-slices/). Next, write a small RESP parser. Split one input at every byte boundary. Make the parser distinguish an incomplete command from an invalid one.
+
+<h2 id="server">5. Connect a real client</h2>
+
+Write a Rust listener on a free loopback port. Connect with `redis-cli` and answer `PING`. Keep the connection open for a second command. Then try `SET` and `GET` from two separate clients.
+
+Run the same checks against Redis and your implementation. When they agree, add expiry and rerun the [two deadline checks](/expiration/#future-test).

@@ -1,23 +1,32 @@
 import Expiry from '../components/Expiry.jsx'
 
-Two counters start at one. Three seconds later both read two. At twelve seconds, only one of them is still there.
+<Expiry />
 
 <h2 id="try-it">Change one command</h2>
 
-Start with `SET hits 1 EX 10`. At three seconds, either increment the counter or replace it with the same result. Which operation keeps the original deadline?
+Start with `SET hits 1 EX 10`. The value is 1 and the key has ten seconds to live. At second 3, there are seven seconds left. Suppose the counter needs to become 2.
 
-<Expiry />
+You could increment it with `INCR hits`. You could also replace it with `SET hits 2`. Both give the same number. Will they give the same answer at second 12?
 
-<h2 id="under-the-hood">Where the paths diverge</h2>
+Move the slider to second 4 and switch between the two commands. Compare `GET hits` first, then `TTL hits`. The value agrees. The deadline already differs.
 
-`INCR` changes the number and preserves the deadline. A plain `SET` replaces the value and clears the deadline. To replace the value while keeping the original deadline, use `SET hits 2 KEEPTTL` on Redis 6 or later.
+<h2 id="reading-ttl">Read the timer</h2>
 
-In [Redis 7.2.4’s setKey function](https://github.com/redis/redis/blob/7.2.4/src/db.c#L295-L315), the call to `removeExpire` depends on the `SETKEY_KEEPTTL` flag. The [SET command handler](https://github.com/redis/redis/blob/7.2.4/src/t_string.c#L84-L114) decides when to pass that flag.
+The command `TTL hits` reports the remaining lifetime in seconds. Redis also uses two special replies.
 
-<h2 id="reading-ttl">Reading the timer</h2>
+- **−1** means the key exists with no expiry deadline.
+- **−2** means the key is missing.
 
-`TTL` reports how many seconds remain. A reply of `-1` means the key has no expiration. A reply of `-2` means the key is missing. The simulation uses whole seconds and models what a reader sees. Redis can reclaim memory for expired keys later.
+Now move the slider to second 12. With `INCR`, the original deadline has passed. With plain `SET`, the value is still 2. The difference at second 4 predicted what would happen later.
 
-<h2 id="future-test">A test for the Rust server</h2>
+The diagram uses a whole-second clock. A real Redis server may reclaim memory after the deadline even though a read already treats the key as expired.
 
-I’ll give the test a clock I can advance. At four seconds I expect both reads to return `"2"`. At twelve seconds I expect only the plain `SET` case to return a value. Checking both times will catch a server that stores the right number and loses the deadline.
+<h2 id="under-the-hood">Why the paths diverge</h2>
+
+`INCR` updates the value and keeps the deadline. A plain `SET` replaces the value and clears the deadline. To replace a value while keeping its existing timer, Redis 6 and later support `SET hits 2 KEEPTTL`.
+
+In [Redis 7.2.4’s SET handler](https://github.com/redis/redis/blob/7.2.4/src/t_string.c#L84-L114), the command selects how to handle expiry. In [setKey](https://github.com/redis/redis/blob/7.2.4/src/db.c#L295-L315), the `SETKEY_KEEPTTL` flag controls whether Redis removes the old deadline.
+
+<h2 id="future-test">Turn the observation into a test</h2>
+
+Give the Rust implementation a clock the test can advance. Check both values and both deadlines at second 4. Then advance to second 12 and check which key remains. This catches a bug that a test of the counter value alone would miss.
