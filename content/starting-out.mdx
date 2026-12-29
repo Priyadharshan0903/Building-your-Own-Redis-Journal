@@ -1,52 +1,57 @@
 import WritePath from '../components/WritePath'
 
-<WritePath />
+The first test for a Redis server is easy to get wrong. Open a client, store a name, and read it back. If the answer is `Ada`, the test passes. But a program that saved the name in a variable belonging to that one connection would pass, too.
 
-<h2 id="one-write">Where does Ada live?</h2>
+To find out who owns the value, make the client that wrote it disappear.
 
-Open two terminals on the same computer. In the first, ask Redis to remember the name Ada. Close that terminal. In the second, ask Redis for the name.
+<h2 id="one-write">One write, two clients</h2>
 
-Before running anything, pick a place where the name might live. Is it in the terminal, in the connection between the programs, or in Redis itself?
+Imagine two terminals connected to the same Redis database. Call them A and B. A writes the name, waits for Redis to acknowledge the write, and quits. Only then does B ask for the name.
 
-The easiest way to tell is to change just one thing. Close the first client while the server keeps running.
+There are two plausible places to keep that value when building a first version in Rust. One is inside the function handling A’s connection. The other is in a collection that the server shares across connections. The second read tells the two designs apart.
 
-<h2 id="try-it">Try it with two clients</h2>
+<h2 id="try-it">Reproduce the test</h2>
 
-Use a disposable Redis instance for this exercise. Connect both terminals to the same server and database with `redis-cli`. Choose an unused key so the exercise won’t replace an existing value.
+Use a disposable Redis instance and a fresh key. Open `redis-cli` in each terminal, making sure both connect to the same port and database. Leave the server running throughout.
 
-In the first terminal, enter these commands one at a time. Wait for `OK` before quitting.
+In **terminal A**, enter the following command. Wait for `OK`.
 
 ```text
 SET journal:name Ada
-QUIT
 ```
 
-In the second terminal, enter one command.
+Type `QUIT` to close A. Before continuing, predict what B will receive. Would the answer change if B had connected only after A left?
+
+In **terminal B**, read the same key.
 
 ```text
 GET journal:name
 ```
 
-The expected reply is `"Ada"`. If you see `(nil)`, check that both clients used the same port, database and spelling of the key.
+The expected reply in both cases is `"Ada"`. Redis keeps the entry in its **keyspace**, the collection of keys and values it manages for that database. Closing A releases the connection. B can still look up the entry.
 
-**The server owns the stored value.** Closing a client ends that client’s connection. Redis still has a process running with a collection of keys in memory. That collection is called the **keyspace**.
+If you see `(nil)`, first check the spelling of the key. Then check the server address, port and database number in both clients. A successful write to a different database would explain a missing key.
 
-<h2 id="why-rust">Follow one write</h2>
+<h2 id="why-rust">Where the value changes hands</h2>
 
-Think of a function call you might write in a program.
+A local write might look like a function call.
 
 ```rust
-set("name", "Ada");
+set("journal:name", "Ada");
 ```
 
-What if the function you need runs inside another process? The two programs need a way to exchange the command name, its arguments and the result.
+With Redis, the code that stores the value runs in another process. The client encodes the command and its two arguments into bytes. TCP carries those bytes to Redis, where a parser identifies the three strings and passes them to the command handler.
 
-The Redis client encodes `SET`, `name` and `Ada` into bytes. The server reads those bytes, identifies the command, stores the value and replies. A TCP connection carries the bytes in both directions. The Redis protocol tells each program how to interpret them.
+Follow the write below. Watch which part still has the name when A disconnects.
 
-Rust gives this example a second question. The server will want to reuse the memory where it received the command. How can it keep Ada after the next request arrives? [String slices](/string-slices/) will give us the vocabulary to answer that.
+<WritePath />
 
-<h2 id="next-question">Three ways to lose a name</h2>
+In Rust, the difference becomes a question of scope. A map created inside a connection handler will be dropped when that handler returns. To share a name across connections, the map needs an owner that lives longer than either handler.
 
-Closing the client leaves the stored value alone. Letting an [expiry deadline](/expiration/) pass makes the key disappear. Restarting Redis is a separate experiment whose outcome depends on what Redis saved to disk.
+The input bytes present a second problem. What if the next command overwrites the buffer where the name arrived? [A closer look at string slices](/string-slices/) shows when borrowing those bytes is enough and when a value needs storage of its own.
 
-First, take storage out of the picture. A command called `PING` needs no key at all. It gives us a way to see [who is listening on the other end](/tcp-and-rust/).
+<h2 id="next-question">What this test leaves open</h2>
+
+The experiment changes one thing. A client leaves while the Redis process keeps running. It tells us nothing about whether the key will survive a server restart. That depends on what Redis saved to disk. Even with the server still running, a key can disappear when [its expiry deadline passes](/expiration/).
+
+For the next experiment, remove the key entirely. A client can send `PING` and receive `PONG` without storing anything. That leaves one question to investigate. [What exactly is listening on the other end?](/tcp-and-rust/)

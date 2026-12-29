@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react'
-import { Arrow, Box, Bridge, Chain, Frame, InkBox } from './Sketch'
+import { Arrow, InkBox } from './Sketch'
 
 const moments = [
   ['Before the call', 'The listener is ready. Connect the client, then watch which operation waits during the ten seconds of silence.', 'Connect'],
@@ -17,26 +17,28 @@ export function Connection() {
   const last = step === moments.length - 1
   return (
     <figure className="drawing" aria-label="Simulate a connection followed by a delayed PING">
-      <div className="panels">
-        <Frame title="Client · redis-cli" color="blue">
-          <Box x={26} y={74} title="Connect" note="10:00:00" />
-          <Arrow points={[[200,112],[279,112]]} label="10 sec" at={[240,99]} />
-          <Box x={282} y={74} title="PING" note="10:00:10" color="gold" dim={step === 1} />
-          <Box x={26} y={250} title="PONG" note="10:00:11" color="mint" dim={step > 0 && !last} />
-          <Arrow points={[[280,288],[201,288]]} label="shows" at={[240,275]} dim={step > 0 && !last} />
-          <Box x={282} y={250} title="Read reply" note="same connection" dim={step > 0 && !last} />
-        </Frame>
-        <Bridge outbound="PING" inbound="PONG" send={step === 2} receive={last} />
-        <Frame title="Server · two different waits" color="green">
-          <Box x={282} y={74} title="accept()" note="wait for a client" color="lemon" />
-          <Arrow points={[[280,112],[201,112]]} label="stream" at={[240,99]} active={step === 1} />
-          <Box x={26} y={74} title="read()" note="wait for bytes" color="gold" />
-          <Arrow points={[[112,152],[112,247]]} label="command" at={[171,206]} dim={step === 1} />
-          <Box x={26} y={250} title="write()" note="send the reply" color="mint" dim={step === 1} />
-          <Arrow points={[[200,288],[279,288]]} label="then" at={[240,275]} dim={step > 0 && !last} />
-          <Box x={282} y={250} title="read()" note="wait again" color="lemon" dim={step > 0 && !last} />
-        </Frame>
-      </div>
+      <div className="figure-label">A connection can be silent</div>
+      <svg className="sequence" viewBox="0 0 550 240" aria-hidden="true">
+        <text x="105" y="25">Client</text>
+        <text x="348" y="25">Server</text>
+        <path d="M105 38v191M348 38v191" stroke="var(--muted)" strokeDasharray="5 6" fill="none" />
+        {[
+          ['10:00:00', 'Connect', 'accept() returns'],
+          ['10:00:10', 'PING', 'read() returns'],
+          ['10:00:11', 'PONG', 'write() replies'],
+        ].map(([clock, event, call], i) => {
+          const y = 79 + i * 65
+          const active = step === i + 1
+          return (
+            <g key={clock} className={step && !active ? 'faint' : undefined}>
+              <text x="45" y={y + 5}>{clock}</text>
+              <Arrow points={i === 2 ? [[345,y],[108,y]] : [[108,y],[345,y]]}
+                label={event} at={[227,y - 10]} strong={active} active={active} />
+              <text x="441" y={y + 5}>{call}</text>
+            </g>
+          )
+        })}
+      </svg>
       <figcaption className="walk">
         <div aria-live="polite"><strong>{time}</strong> {text}</div>
         <div className="controls">
@@ -59,29 +61,24 @@ export function RequestLoop() {
   const reply = command === 'PING' ? 'PONG' : 'Unknown command'
   return (
     <figure className="drawing" aria-label="Trace four keyboard commands">
-      <div className="panels compact">
-        <Frame title="The keyboard · one line at a time" color="blue">
-          {commands.map((item, i) => {
-            const left = i === 0 || i === 3
-            return <Box key={i} x={left ? 26 : 282} y={i < 2 ? 74 : 250}
-              title={item} note={'input ' + (i + 1)}
-              color={i === 3 ? 'pink' : count === i + 1 ? 'gold' : 'sky'}
-              dim={count > 0 && count !== i + 1} />
-          })}
-          <Arrow points={[[200,112],[279,112]]} />
-          <Arrow points={[[368,152],[368,247]]} />
-          <Arrow points={[[280,288],[201,288]]} />
-        </Frame>
-        <Frame title="The loop · one pass per line" color="green">
-          <Box x={26} y={74} title="read_line()" note="wait for input" />
-          <Arrow points={[[200,112],[279,112]]} label="trim" at={[240,99]} />
-          <Box x={282} y={74} title="Check input" note={command || 'which command?'} color="gold" />
-          <Arrow points={[[368,152],[368,247]]} label="QUIT" at={[334,206]} dim={count && !done} active={done} />
-          <Box x={282} y={250} title="break" note="leave the loop" color="pink" dim={count && !done} />
-          <Arrow points={[[295,153],[196,248]]} label="other" at={[224,192]} dim={done} />
-          <Box x={26} y={250} title="Print reply" note={count && !done ? reply : 'PONG or error'} color="mint" dim={done} />
-          <Arrow points={[[112,248],[112,153]]} label="again" at={[71,206]} dim={done} active={count > 0 && !done} key={count} />
-        </Frame>
+      <div className="figure-label">Try the keyboard loop</div>
+      <div className="replay">
+        <div className="console">
+          <div>Server started...</div>
+          {commands.slice(0, count).map((item, i) => (
+            <div key={i}>
+              <span>&gt; {item}</span>
+              <div>{item === 'QUIT' ? 'Client disconnected' : item === 'PING' ? 'PONG' : 'Unknown command'}</div>
+            </div>
+          ))}
+          {done ? 'Server Stopped' : <div>Waiting for Request <i /></div>}
+        </div>
+        <div className="loop-note">
+          {done ? 'break leaves the loop' : 'read_line() waits here'}
+          <svg viewBox="0 0 120 55" aria-hidden="true">
+            <path d="M113 5Q87 50 8 38m11-10L6 38l10 12" />
+          </svg>
+        </div>
       </div>
       <figcaption className="walk">
         <div aria-live="polite">{done ? 'Client disconnected. The loop ends and the program prints Server Stopped.'
@@ -127,23 +124,6 @@ export function Slice() {
           {padded ? 'Remove spaces' : 'Add three spaces'}
         </button>
       </figcaption>
-    </figure>
-  )
-}
-
-export function Plan() {
-  return (
-    <figure className="drawing" aria-label="Redis learning sequence">
-      <Chain color="blue" title="Start with Redis" items={[
-        ['Two clients', 'write and disconnect', 'sky', 'trace'],
-        ['One request', 'follow the bytes', 'lemon', 'test'],
-        ['A restart', 'find what survives', 'pink'],
-      ]} />
-      <Chain color="green" title="Build it again in Rust" items={[
-        ['Input loop', 'answer PING', 'sky', 'parse'],
-        ['RESP', 'join partial reads', 'gold', 'store'],
-        ['Two clients', 'share a keyspace', 'mint'],
-      ]} />
     </figure>
   )
 }

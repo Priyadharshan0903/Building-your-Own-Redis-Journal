@@ -1,6 +1,8 @@
 import Expiry from '../components/Expiry.jsx'
 
-<Expiry />
+Suppose a service counts requests in ten-second windows. A small change replaces an increment with a write of the new count. The tests still pass because they check the number immediately after the update.
+
+Twelve seconds into the run, the counter is still there. To see what changed, track two pieces of state together. One is the number. The other is the deadline.
 
 <h2 id="try-it">Change one command</h2>
 
@@ -8,7 +10,9 @@ Start with `SET hits 1 EX 10`. The value is 1 and the key has ten seconds to liv
 
 You could increment it with `INCR hits`. You could also replace it with `SET hits 2`. Both give the same number. Will they give the same answer at second 12?
 
-Move the slider to second 4 and switch between the two commands. Compare `GET hits` first, then `TTL hits`. The value agrees. The deadline already differs.
+In this simulation, move the slider to second 4 and switch between the two commands. Compare `GET hits` first, then `TTL hits`. The value agrees. The deadline already differs.
+
+<Expiry />
 
 <h2 id="reading-ttl">Read the timer</h2>
 

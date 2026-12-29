@@ -1,11 +1,13 @@
-// Chapter order also drives the tabs, search, and previous/next links.
+// Reading order. Dates reflect when each experiment was first documented.
 export const pages = [
   {
     slug: 'starting-out',
     href: '/',
-    tab: 'Whole picture',
-    title: 'Building your own Redis in Rust',
-    description: 'A client writes a name, then disconnects. How can a second client still read it?',
+    tab: 'Clients and keys',
+    date: '2026-12-28',
+    subject: 'Redis internals',
+    title: 'The key that outlived its client',
+    description: 'Two terminals and a single SET command reveal where Redis keeps a value after its writer disconnects.',
     sources: [
       ['SET', 'https://redis.io/docs/latest/commands/set/'],
       ['GET', 'https://redis.io/docs/latest/commands/get/'],
@@ -15,9 +17,11 @@ export const pages = [
   {
     slug: 'tcp-and-rust',
     href: '/tcp-and-rust/',
-    tab: '1. TCP connections',
+    tab: 'TCP connections',
+    date: '2026-12-29',
+    subject: 'Networking',
     title: 'Who answers PING?',
-    description: 'A client connects and stays silent for ten seconds. What is the server waiting for?',
+    description: 'A ten-second pause between connecting and sending PING reveals the difference between accepting a connection and reading a command.',
     sources: [
       ['TcpListener', 'https://doc.rust-lang.org/std/net/struct.TcpListener.html'],
       ['TcpStream', 'https://doc.rust-lang.org/std/net/struct.TcpStream.html'],
@@ -27,9 +31,11 @@ export const pages = [
   {
     slug: 'request-loop',
     href: '/request-loop/',
-    tab: '2. The request loop',
-    title: 'How a server waits for the next command',
-    description: 'Start with a loop that counts to three. Then let the person at the keyboard decide when it ends.',
+    tab: 'The request loop',
+    date: '2026-12-29',
+    subject: 'Rust',
+    title: 'The loop that never waited',
+    description: 'A Rust program printed “Waiting for request” three times and finished immediately. Moving one line into the loop changed how it behaved.',
     sources: [
       ['Rust loops', 'https://doc.rust-lang.org/book/ch03-05-control-flow.html#repetition-with-loops'],
       ['Reading a line', 'https://doc.rust-lang.org/std/io/struct.Stdin.html#method.read_line'],
@@ -39,9 +45,11 @@ export const pages = [
   {
     slug: 'string-slices',
     href: '/string-slices/',
-    tab: '3. String slices',
+    tab: 'String slices',
+    date: '2026-12-29',
+    subject: 'Rust',
     title: 'Where did the newline go?',
-    description: 'Press Enter after hello. The input has six bytes, yet the command uses only five.',
+    description: 'One print statement produced two lines of output. A look at the memory addresses explains how Rust trims a string without copying it.',
     sources: [
       ['String slices', 'https://doc.rust-lang.org/book/ch04-03-slices.html'],
       ['Rust trim()', 'https://doc.rust-lang.org/std/primitive.str.html#method.trim'],
@@ -51,9 +59,11 @@ export const pages = [
   {
     slug: 'expiration',
     href: '/expiration/',
-    tab: '4. Key expiry',
-    title: 'When does a key expire?',
-    description: 'Two counters start at one. Both reach two after three seconds. At twelve seconds, only one is left.',
+    tab: 'Key expiry',
+    date: '2026-12-28',
+    subject: 'Redis internals',
+    title: 'Same value, different deadlines',
+    description: 'Two ways to update a Redis counter produce the same value. Only one keeps the original expiry time.',
     sources: [
       ['EXPIRE', 'https://redis.io/docs/latest/commands/expire/'],
       ['TTL', 'https://redis.io/docs/latest/commands/ttl/'],
@@ -64,6 +74,8 @@ export const pages = [
     slug: 'roadmap',
     href: '/roadmap/',
     tab: 'Study plan',
+    date: '2026-12-28',
+    subject: 'Study plan',
     title: 'From a first read to a working server',
     description: 'Use a real Redis instance as a reference. At each stage, make a prediction and find a way to test it.',
     sources: [
@@ -73,3 +85,11 @@ export const pages = [
     ],
   },
 ]
+
+export const entries = pages.filter((page) => page.slug !== 'roadmap')
+
+export function displayDate(date) {
+  return new Date(date).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  })
+}

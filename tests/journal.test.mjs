@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { pages } from '../content/index.mjs'
+import { pages, entries, displayDate } from '../content/index.mjs'
 import { inspectCounter } from '../components/counter-model.mjs'
 
 test('the counter has the same value before expiration but different deadlines', () => {
@@ -46,7 +46,7 @@ test('every page has a unique route, real sections and working internal links', 
   }
 })
 
-test('the book keeps the overview first and the study plan last', () => {
+test('the journal keeps the first case study and study plan at stable routes', () => {
   assert.equal(pages[0].href, '/')
   assert.equal(pages.at(-1).href, '/roadmap/')
   assert.equal(new Set(pages.map(page => page.tab)).size, pages.length)
@@ -60,4 +60,17 @@ test('the book keeps the overview first and the study plan last', () => {
 test('the command at three seconds changes the deadline immediately', () => {
   assert.deepEqual(inspectCounter('INCR', 3), { value: '2', ttl: 7 })
   assert.deepEqual(inspectCounter('SET', 3), { value: '2', ttl: -1 })
+})
+
+test('the archive lists dated cases and the text introduces each experiment', () => {
+  assert.deepEqual(entries, pages.slice(0, -1))
+  for (const entry of entries) {
+    assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(entry.subject && displayDate(entry.date).includes(entry.date.slice(0,4)))
+    const mdx = readFileSync(new URL('../content/' + entry.slug + '.mdx', import.meta.url), 'utf8')
+    const firstHeading = mdx.indexOf('<h2')
+    const firstFigure = mdx.search(/^<[A-Z]/m)
+    assert.ok(firstHeading > 0 && firstFigure > firstHeading, entry.slug)
+    assert.ok(mdx.slice(0, firstHeading).replace(/^import .*$/gm, '').trim().length > 0)
+  }
 })

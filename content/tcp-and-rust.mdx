@@ -1,6 +1,8 @@
 import { Connection } from '../components/LessonDemos'
 
-<Connection />
+You can answer a real Redis client with just a keyboard. Start a small networking utility in one terminal, send a command from another, and type the reply yourself. The interesting part is the pause in the middle. One connection is already open, but the client is still waiting for something.
+
+This experiment separates three jobs that usually happen too quickly to see. The operating system establishes the connection. A program reads the bytes. Someone has to decide what to send back.
 
 <h2 id="server">Which program is the server?</h2>
 
@@ -50,13 +52,15 @@ The second terminal should display `PONG`. The plus sign tells the client to int
 
 Imagine calling a friend. They pick up. You pause for ten seconds before saying hello. When did they answer the call?
 
-The distinction matters in Rust. In Rust, `TcpListener::bind("127.0.0.1:6380")` asks the operating system to open a listener on that address. The call can fail, for example if another process already owns the port.
+In Rust, `TcpListener::bind("127.0.0.1:6380")` asks the operating system to open a listener on that address. The call can fail, for example if another process already owns the port.
 
 A **TcpListener** waits for new connections. Each successful call to `accept()` gives the program a **TcpStream** and the peer’s address. The program can then use that stream to read and write bytes.
 
 - At **10:00:00**, the connection is ready. A waiting `accept()` can return.
 - At **10:00:10**, the client sends `PING`. A blocking `read()` can now return data.
 - At **10:00:11**, the server sends the reply over that same stream.
+
+<Connection />
 
 A client can send `SET name Priya`, `GET name` and `PING` over one connection. How many successful accepts does that require? Just one. The number of reads is a different matter. TCP can deliver part of a command in one read or deliver several commands together.
 

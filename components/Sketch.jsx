@@ -24,17 +24,6 @@ function rectangle(x, y, w, h, fill, stroke) {
   })
 }
 
-export function Frame({ title, color, children, height = 376 }) {
-  const ink = 'var(--' + color + ')'
-  return (
-    <svg className="frame" viewBox={'0 0 480 ' + height} role="img" aria-label={title}>
-      <text x="18" y="24" fontSize="24" fill={ink}>{title}</text>
-      <Stroke dashed shape={rectangle(6, 36, 468, height - 44, undefined, ink)} />
-      {children}
-    </svg>
-  )
-}
-
 export function Box({ x, y, w = 172, h = 76, title, note, color = 'sky', dim }) {
   return (
     <g className={dim ? 'faint' : undefined}>
@@ -69,22 +58,6 @@ export function Arrow({ points, label, at, strong, active, dim }) {
   )
 }
 
-// The centre arrows turn vertically when the two drawings stack on a phone.
-export function Bridge({ outbound, inbound, send, receive }) {
-  return (
-    <div className="bridge">
-      <svg viewBox="0 0 152 376" className="wide" aria-hidden="true">
-        <Arrow points={[[0, 112], [148, 112]]} label={outbound} at={[76, 96]} strong active={send} />
-        <Arrow points={[[152, 288], [4, 288]]} label={inbound} at={[76, 272]} strong active={receive} />
-      </svg>
-      <svg viewBox="0 0 480 88" className="narrow" aria-hidden="true">
-        <Arrow points={[[132, 2], [132, 84]]} label={outbound} at={[203, 47]} strong active={send} />
-        <Arrow points={[[344, 86], [344, 4]]} label={inbound} at={[297, 47]} strong active={receive} />
-      </svg>
-    </div>
-  )
-}
-
 // A flexible ink outline behind HTML keeps long labels readable at narrow widths.
 export function InkBox({ children, color, dashed = false }) {
   return (
@@ -95,26 +68,6 @@ export function InkBox({ children, color, dashed = false }) {
           dashed ? 'var(--' + color + ')' : 'var(--ink)')} />
       </svg>
       {children}
-    </div>
-  )
-}
-
-export function Chain({ title, items, color = 'rose' }) {
-  return (
-    <div className="chain">
-      <div style={{ color: 'var(--' + color + ')' }}>{title}</div>
-      <InkBox dashed color={color}>
-        {items.map(([name, note, shade, verb]) => (
-          <div className="chain-link" key={name}>
-            <InkBox color={shade}><span>{name}</span><small>{note}</small></InkBox>
-            {verb && <div className="verb">{verb}
-              <svg viewBox="0 0 100 18" aria-hidden="true">
-                <Arrow points={[[2, 9], [96, 9]]} />
-              </svg>
-            </div>}
-          </div>
-        ))}
-      </InkBox>
     </div>
   )
 }

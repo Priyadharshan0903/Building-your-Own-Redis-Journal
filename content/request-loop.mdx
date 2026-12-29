@@ -1,6 +1,8 @@
 import { RequestLoop } from '../components/LessonDemos'
 
-<RequestLoop />
+The terminal printed a convincing sequence of events. The server started. It processed three requests. The client disconnected. Then the program stopped.
+
+There was a catch. Nobody had typed anything. To see why, follow the path from the first waiting message to the first reply.
 
 <h2 id="loop">Printing “waiting” takes no time</h2>
 
@@ -83,6 +85,10 @@ fn main() {
 ```
 
 Run `cargo run` and enter `PING`, `HELLO`, `PING` and `QUIT` on separate lines. Pause for a few seconds between two commands. The program should wait quietly. This exercise uses standard input. It opens no network port.
+
+The simulation below follows the same four inputs. After each reply, look for the operation that prevents the loop from immediately printing the same response again.
+
+<RequestLoop />
 
 <h2 id="ownership">What keeps a connection alive?</h2>
 

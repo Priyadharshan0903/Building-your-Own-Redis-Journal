@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { inspectCounter } from './counter-model.mjs'
-import { Chain } from './Sketch'
 
 export default function Expiry() {
   const [command, choose] = useState('INCR')
@@ -11,11 +10,7 @@ export default function Expiry() {
   const increment = command === 'INCR'
   return (
     <figure className="drawing expiry" aria-label="Redis expiration simulation">
-      <Chain color="blue" title="Start with the same key" items={[
-        ['SET hits 1 EX 10', 'at 0 seconds', 'sky', 'update'],
-        [increment ? 'INCR hits' : 'SET hits 2', 'at 3 seconds', 'gold', 'inspect'],
-        ['GET hits', 'at ' + time + ' seconds', value === null ? 'pink' : 'mint'],
-      ]} />
+      <div className="figure-label">SET hits 1 EX 10 · a twelve-second experiment</div>
       <div className="experiment">
         <div className="choices" role="group" aria-label="Command at 3 seconds">
           <span>At 3 seconds</span>

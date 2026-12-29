@@ -1,6 +1,6 @@
 import { Slice } from '../components/LessonDemos'
 
-<Slice />
+The keyboard program accepts `PING` even though pressing Enter adds a newline. It is tempting to picture Rust cutting that last byte away. Print the input before and after trimming it, and the newline is still there.
 
 <h2 id="slices">One print statement, two lines</h2>
 
@@ -44,7 +44,9 @@ println!("Trimmed address: {:p}", trimmed.as_ptr());
 
 Run this twice. First type `hello`, then type three spaces followed by `hello`. Compare the two addresses **within each run**.
 
-In the first case they match. In the second, the slice starts three bytes later because each leading space takes one byte. Both slices read `hello`. The diagram above shows the offsets so you can repeat the experiment without depending on a particular memory address.
+In the first case they match. In the second, the slice starts three bytes later because each leading space takes one byte. Both slices read `hello`. Use the sketch to compare the two offsets. Pay attention to where the borrowed part starts.
+
+<Slice />
 
 <h2 id="whitespace">Which spaces matter?</h2>
 
