@@ -5,10 +5,11 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Check, Link2, Maximize2,
-  Minimize2, Moon, Search, Sun, X,
+  Minimize2, Moon, NotebookPen, Search, Sun, X,
 } from 'lucide-react'
 import { pages, entries, displayDate } from '../content/index.mjs'
 import JournalArt, { JournalMark } from './JournalArt'
+import FerrisTrail from './FerrisTrail'
 
 // Keep bookmarks from the original single lesson working.
 const moved = {
@@ -41,6 +42,35 @@ function Sections({ headings }) {
       <h2>In this entry</h2>
       {headings.map(h =>
         <a key={h.id} href={'#' + h.id} aria-current={h.id === active ? 'location' : undefined}>{h.text}</a>)}
+    </nav>
+  )
+}
+
+function Series({ entry }) {
+  return (
+    <nav className="series-list" aria-label="Series">
+      <h2>
+        <svg viewBox="0 0 52 42" width="46" height="38" aria-hidden="true"
+          fill="#fff7df" stroke="var(--drawing-ink)" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round">
+          <path fill="#ed7059" d="M2 8q12-4 24 3 11-7 24-4l-2 29q-12-2-22 3-9-5-23-3Z"/>
+          <path d="M5 4q11-2 21 5 9-7 20-6l-1 29q-11 0-19 5-8-6-20-5Z"/>
+          <path d="M26 9v28M10 11l10 3m-10 4 10 3m-10 3 7 2m14-12 9-3m-9 9 9-3" fill="none" strokeWidth="1.3"/>
+          <path fill="#ff8766" d="m37 4 5-1v11l-3-2-2 3Z" strokeWidth="1.2"/>
+        </svg>
+        Reading order
+      </h2>
+      {pages.map((page, i) => (
+        <Link key={page.href} href={page.href} aria-current={entry === page ? 'page' : undefined}>
+          <span aria-hidden="true">{page.slug === 'roadmap' ? <NotebookPen /> : String(i + 1).padStart(2, '0')}</span>
+          {page.tab}
+          {entry === page && (
+            <svg className="ink-ring" viewBox="0 0 36 32" fill="none" stroke="currentColor"
+              strokeLinecap="round" strokeWidth="1.7" aria-hidden="true">
+              <path d="M28 5C13-1 1 7 2 18s17 15 27 7S32 1 17 3Q9 4 4 11"/>
+            </svg>
+          )}
+        </Link>
+      ))}
     </nav>
   )
 }
@@ -102,14 +132,7 @@ function Article({ entry, headings, focus, setFocus, children }) {
         <article id="lesson">{children}</article>
         <aside>
           <Sections headings={headings} />
-          <nav className="series-list" aria-label="Series">
-            <h2>Building Redis in Rust</h2>
-            {entries.map((p, i) => (
-              <Link key={p.href} href={p.href} aria-current={entry === p ? 'page' : undefined}>
-                <span>{i + 1}.</span> {p.tab}
-              </Link>
-            ))}
-          </nav>
+          <Series entry={entry} />
         </aside>
         <footer>
           <div className="sources">
@@ -181,6 +204,7 @@ export default function Reader({ children }) {
       <header className="masthead">
         <div>
           <Link className="brand" href="/"><JournalMark />Redis Journal</Link>
+          <FerrisTrail key={path} />
           <nav aria-label="Journal">
             <Link href="/entries/" aria-current={path?.startsWith('/entries') ? 'page' : undefined}>All entries</Link>
             <Link href="/roadmap/" aria-current={entry?.slug === 'roadmap' ? 'page' : undefined}>Study plan</Link>

@@ -13,6 +13,8 @@ npm run dev
 
 Open [the journal](http://127.0.0.1:8823/). To preview a production build, stop the development server, run `npm run check` and then `npm start`. The separate study notebook uses port 8822.
 
+On wide screens the left margin shows the reading order. Ferris walks across the header as you scroll. Select Ferris to return to the top. The journal respects your system’s reduced motion preference.
+
 ## Write an entry
 
 1. Add an MDX file under `content/`. Open with the problem and a concrete example. Place an interactive figure next to the finding it explains. The reader adds the title, description, date, byline and section outline.
@@ -20,11 +22,14 @@ Open [the journal](http://127.0.0.1:8823/). To preview a production build, stop 
 3. Use headings such as `<h2 id="prediction">Predict the reply</h2>`. Introduce a concept through a concrete example, let the reader predict an outcome, then explain it. Distinguish simulations from observations and link to a specific source version for implementation details.
 4. Run `npm run check`, read the page locally and commit the entry with the experiment or test that supports it.
 
+Use fenced blocks with `rust`, `bash`, `redis` or `text` for source code, shell commands, Redis commands or output. To pair an example with its expected output, wrap a Rust fence and a text fence in `<Example>` and `</Example>` with blank lines around each fence. See `content/string-slices.mdx`. Shiki applies VS Code’s Dark+ colours at build time. The tabs show saved examples and copy the selected text without line numbers.
+
 ## Project structure
 
 - `content/` holds the MDX entries and navigation metadata.
 - `app/` contains the Next.js App Router pages, metadata and paper themes.
 - `components/Sketch.jsx` supplies the shared Rough.js drawings. Newsreader, Inter and Patrick Hand are bundled with the site.
+- `components/FerrisTrail.jsx` contains a hand-drawn version of [Ferris the Rustacean](https://rustacean.net/), released under CC0 by Karen Rustad Tölva.
 - `tests/` checks internal references, series navigation and counter behavior.
 - `STUDY.md` is the separate learning handoff. It stays out of the rendered journal.
 

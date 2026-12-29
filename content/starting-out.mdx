@@ -16,7 +16,7 @@ Use a disposable Redis instance and a fresh key. Open `redis-cli` in each termin
 
 In **terminal A**, enter the following command. Wait for `OK`.
 
-```text
+```redis
 SET journal:name Ada
 ```
 
@@ -24,7 +24,7 @@ Type `QUIT` to close A. Before continuing, predict what B will receive. Would th
 
 In **terminal B**, read the same key.
 
-```text
+```redis
 GET journal:name
 ```
 

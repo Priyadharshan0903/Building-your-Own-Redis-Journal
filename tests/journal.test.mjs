@@ -74,3 +74,16 @@ test('the archive lists dated cases and the text introduces each experiment', ()
     assert.ok(mdx.slice(0, firstHeading).replace(/^import .*$/gm, '').trim().length > 0)
   }
 })
+
+test('each tabbed example pairs Rust source with saved output', () => {
+  for (const entry of entries) {
+    const mdx = readFileSync(new URL('../content/' + entry.slug + '.mdx', import.meta.url), 'utf8')
+    const examples = [...mdx.matchAll(/<Example>([\s\S]*?)<\/Example>/g)]
+    if (entry.slug === 'string-slices') assert.ok(examples.length >= 2)
+    for (const [, example] of examples) {
+      const fences = [...example.matchAll(/^```(\w+)\n([\s\S]*?)\n```$/gm)]
+      assert.deepEqual(fences.map(match => match[1]), ['rust', 'text'], entry.slug)
+      assert.ok(fences.every(match => match[2].trim().length > 0), entry.slug)
+    }
+  }
+})

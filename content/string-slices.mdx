@@ -6,18 +6,24 @@ The keyboard program accepts `PING` even though pressing Enter adds a newline. I
 
 In the [keyboard exercise](/request-loop/#commands), put this line just after `let trimmed = request.trim();`. Type `hello` and press Enter.
 
+There’s no space between the placeholders. Will the program print `hellohello`? Open the **Output** tab to check your prediction.
+
+<Example>
+
 ```rust
 println!("{request}{trimmed}");
 ```
-
-There’s no space between the two placeholders. You might expect `hellohello`. Here’s what the print statement produces.
 
 ```text
 hello
 hello
 ```
 
+</Example>
+
 The first line break is already in `request`. The second comes from `println!`. Use Rust’s debug formatting to make the hidden character visible.
+
+<Example>
 
 ```rust
 println!("Original: {request:?}");
@@ -28,6 +34,8 @@ println!("Trimmed: {trimmed:?}");
 Original: "hello\n"
 Trimmed: "hello"
 ```
+
+</Example>
 
 The original still contains the newline. So where did Rust store the shorter version?
 

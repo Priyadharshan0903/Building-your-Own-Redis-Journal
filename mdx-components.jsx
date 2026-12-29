@@ -1,5 +1,5 @@
-import Snippet from './components/Snippet'
+import Snippet, { Example } from './components/Snippet'
 
 export function useMDXComponents(components) {
-  return { pre: Snippet, ...components }
+  return { pre: Snippet, Example, ...components }
 }
