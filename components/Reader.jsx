@@ -104,8 +104,8 @@ function ReadingTools({ focus, setFocus }) {
   )
 }
 
-function Article({ entry, headings, focus, setFocus, children }) {
-  const index = pages.indexOf(entry)
+function Article({ index, headings, focus, setFocus, children }) {
+  const entry = pages[index]
   const previous = pages[index - 1]
   const next = pages[index + 1]
   return (
@@ -154,7 +154,8 @@ function Article({ entry, headings, focus, setFocus, children }) {
 export default function Reader({ children }) {
   const path = usePathname()
   const router = useRouter()
-  const entry = pages.find((item) => item.href === path || item.href === path + '/')
+  const index = pages.findIndex(item => item.href === path || item.href === path + '/')
+  const entry = pages[index]
   const dialog = useRef(null)
   const [dark, setDark] = useState(false)
   const [focus, setFocus] = useState(false)
@@ -204,7 +205,7 @@ export default function Reader({ children }) {
       <header className="masthead">
         <div>
           <Link className="brand" href="/"><JournalMark />Redis Journal</Link>
-          <FerrisTrail key={path} />
+          <FerrisTrail key={path} previous={pages[index - 1]} next={entry && pages[index + 1]} />
           <nav aria-label="Journal">
             <Link href="/entries/" aria-current={path?.startsWith('/entries') ? 'page' : undefined}>All entries</Link>
             <Link href="/roadmap/" aria-current={entry?.slug === 'roadmap' ? 'page' : undefined}>Study plan</Link>
@@ -218,7 +219,7 @@ export default function Reader({ children }) {
         </div>
       </header>
       {entry ? (
-        <Article entry={entry} headings={headings} focus={focus} setFocus={setFocus}>
+        <Article index={index} headings={headings} focus={focus} setFocus={setFocus}>
           {children}
         </Article>
       ) : children}

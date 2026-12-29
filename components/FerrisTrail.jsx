@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
-import { ArrowUp } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 
 // An ink drawing of Ferris, Karen Rustad Tölva's CC0 mascot (rustacean.net).
 function Ferris() {
@@ -33,23 +34,58 @@ function Ferris() {
   )
 }
 
-export default function FerrisTrail() {
+function ChapterJump({ page, direction }) {
+  const router = useRouter()
+  const [pressed, setPressed] = useState(false)
+  const label = direction === 'prev' ? 'Previous chapter' : page.slug === 'roadmap' ? 'Study plan' : 'Next chapter'
+
+  // Keep the face flush with its base for a beat, even on a quick tap or Enter.
+  function press(event) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    event.preventDefault()
+    setPressed(true)
+  }
+  useEffect(() => {
+    if (!pressed) return
+    const timer = setTimeout(() => router.push(page.href), 120)
+    return () => clearTimeout(timer)
+  }, [page.href, pressed, router])
+
+  return (
+    <Link className="chapter-jump" href={page.href} rel={direction} onNavigate={press}
+      data-pressed={pressed || undefined} title={page.title} aria-label={label + ', ' + page.title}>
+      <span className="jump-face">
+        <span>{label}</span>
+        <svg viewBox="0 0 44 24" width="36" height="22" aria-hidden="true"
+          fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 16Q16 7 40 13M30 3l11 10-13 8"/>
+          <path d="M7 16Q20 10 36 13" strokeWidth="1.2"/>
+        </svg>
+      </span>
+    </Link>
+  )
+}
+
+export default function FerrisTrail({ previous, next }) {
   const trail = useRef(null)
+  const [edge, setEdge] = useState(null)
   useEffect(() => {
     const node = trail.current
-    let frame, idle, previous
+    let frame, idle, lastProgress
     function measure() {
       const limit = document.documentElement.scrollHeight - window.innerHeight
-      const progress = limit > 0 ? Math.max(0, Math.min(1, window.scrollY / limit)) : 0
-      if (previous === progress) return
+      // scrollY can be fractional while scrollHeight is rounded to a whole pixel.
+      const atFlag = limit > 0 && window.scrollY > 0 && limit - window.scrollY < 1
+      const progress = atFlag ? 1 : limit > 0 ? Math.max(0, window.scrollY / limit) : 0
+      if (lastProgress === progress) return
       node.style.setProperty('--progress', progress)
-      node.toggleAttribute('data-done', limit > 0 && window.scrollY >= limit - 1)
-      if (previous !== undefined) {
+      setEdge(atFlag ? 'end' : progress === 0 ? 'start' : null)
+      if (lastProgress !== undefined) {
         node.toggleAttribute('data-moving', true)
         clearTimeout(idle)
         idle = setTimeout(() => node.removeAttribute('data-moving'), 160)
       }
-      previous = progress
+      lastProgress = progress
     }
     function schedule() {
       cancelAnimationFrame(frame)
@@ -69,26 +105,17 @@ export default function FerrisTrail() {
     }
   }, [])
 
-  function backToTop() {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    trail.current.closest('header').querySelector('.brand').focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' })
-  }
-
   return (
-    <div className="trail" ref={trail}>
+    <div className="trail" ref={trail} data-done={edge === 'end' || undefined}>
       <div className="trail-path" aria-hidden="true" />
       <svg className="pennant" viewBox="0 0 27 32" fill="none" stroke="var(--ink)"
         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M3 30 5 2m-4 28h9" />
         <path d="M5 3q6-3 10 0t10 0l-2 12q-4 3-10 0t-9 0Z" fill="#ff775b"/>
       </svg>
-      <div className="walker">
-        <button type="button" onClick={backToTop} aria-label="Back to top" title="Back to top with Ferris">
-          <Ferris />
-          <span aria-hidden="true">Back to top <ArrowUp /></span>
-        </button>
-      </div>
+      <div className="walker"><Ferris /></div>
+      {edge === 'start' && previous && <ChapterJump page={previous} direction="prev" />}
+      {edge === 'end' && next && <ChapterJump page={next} direction="next" />}
     </div>
   )
 }

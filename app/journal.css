@@ -176,31 +176,57 @@ main, .masthead > div {
   opacity: .8;
 }
 .pennant { position: absolute; width: 24px; top: 9px; left: calc(100% + 22px); }
-.walker { position: absolute; top: 0; left: calc(var(--progress) * 100%); }
-.walker button {
-  width: 50px;
-  height: 44px;
+.walker {
   position: absolute;
-  left: -25px;
-  background: transparent;
-  pointer-events: auto;
+  top: 50%;
+  left: calc(var(--progress) * 100%);
+  transform: translate(-50%, -50%);
 }
-.ferris { width: 46px; overflow: visible; }
+.ferris { display: block; width: 46px; overflow: visible; }
 .ferris .claw, .ferris .feet { transform-box: fill-box; transform-origin: 80% 80%; }
-.walker span {
-  position: absolute;
-  right: calc(100% + 5px);
-  top: 0;
-  font: 19px/1.3 var(--hand);
-  color: var(--accent);
-  display: none;
-  align-items: center;
-  white-space: nowrap;
-  gap: 4px;
+/* The base stays put. Pressing the drawn face closes the gap completely. */
+.chapter-jump {
+  --inset: clamp(32px, 4vw, 80px);
+  --lift: -6px;
+  --offset: -4px;
+  position: fixed;
+  bottom: calc(clamp(32px, 5vh, 60px) + env(safe-area-inset-bottom));
+  background: #bc4735;
+  border: 2px solid #34241e;
+  border-radius: 14px 11px 15px 12px / 11px 14px 12px 15px;
+  box-shadow: 0 9px 13px -5px #40201066;
+  font: 23px/1.15 var(--hand);
+  letter-spacing: normal;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.walker span .lucide { width: 16px; }
-.trail[data-done] .walker span { display: flex; }
-.walker button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.chapter-jump[rel="prev"] { left: var(--inset); }
+.chapter-jump[rel="next"] { right: var(--inset); }
+.jump-face {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  color: #30211c;
+  background: #ff9978;
+  border: inherit;
+  border-radius: inherit;
+  box-shadow: inset 0 2px #ffcdad;
+  margin: -2px;
+  padding: 12px 19px;
+  transform: translate(var(--offset), var(--lift));
+}
+.chapter-jump[rel="prev"] .jump-face { flex-direction: row-reverse; }
+.chapter-jump[rel="prev"] svg { transform: scaleX(-1); }
+.chapter-jump:focus-visible { outline-offset: 9px; }
+@media (hover: hover) {
+  .chapter-jump:hover .jump-face { transform: translate(var(--offset), calc(var(--lift) - 2px)); }
+}
+.chapter-jump:is(:active, [data-pressed]) { box-shadow: 0 2px 4px #40201038; }
+.chapter-jump:is(:active, [data-pressed]) .jump-face {
+  transform: translate(0, 0);
+  transition-duration: 55ms;
+}
 main { padding-block: clamp(40px, 5vw, 76px) 86px; }
 .headline, .spread {
   display: grid;
@@ -557,6 +583,31 @@ dialog a { color: var(--muted); display: block; padding: 6px 8px; }
 dialog a:hover { background: var(--code); border-radius: 6px; }
 body:has(dialog[open]) { overflow: hidden; }
 
+@media (min-width: 1280px) and (min-height: 621px) {
+  .paper:has(.chapter-jump[rel="prev"]) .series-list,
+  .paper:has(.chapter-jump[rel="next"]) .sections { max-height: calc(100dvh - 246px); }
+}
+/* When the article fills the left margin, keep the previous arrow by
+   Ferris and leave room below the footer for the forward button. */
+@media (max-width: 1279px), (max-height: 620px) {
+  main.entry { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  .chapter-jump { --inset: 24px; font-size: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .chapter-jump[rel="prev"] {
+    position: absolute;
+    left: 34px;
+    top: 6px;
+    bottom: auto;
+    --lift: -3px;
+    --offset: -2px;
+    font-size: 17px;
+    box-shadow: 0 4px 7px -4px #40201066;
+  }
+  .chapter-jump[rel="prev"] .jump-face { gap: 6px; padding: 4px 10px; }
+  .chapter-jump[rel="prev"] svg { width: 24px; }
+}
+@media (min-width: 816px) and (max-width: 1000px) {
+  .chapter-jump[rel="prev"] .jump-face span { display: none; }
+}
 @media (min-width: 901px) and (max-width: 1279px) {
   .paper:has(.entry):not(.focus) { --column: calc(50% - (var(--margin) + var(--gap)) / 2); }
 }
@@ -577,10 +628,9 @@ body:has(dialog[open]) { overflow: hidden; }
   .masthead > div { padding-block: 8px 40px; }
   .trail { position: absolute; inset: auto 44px 0 20px; margin: 0; height: 36px; }
   .trail-path { top: 28px; }
-  .walker button { width: 42px; height: 38px; left: -21px; }
   .ferris { width: 34px; }
   .pennant { top: 9px; left: calc(100% + 20px); width: 18px; }
-  .walker span { font-size: 17px; top: 2px; }
+  .chapter-jump[rel="prev"] { top: 2px; left: 28px; }
 }
 @media (max-width: 680px) {
   main, .masthead > div { width: calc(100% - 40px); }
@@ -638,10 +688,9 @@ body:has(dialog[open]) { overflow: hidden; }
   .trail[data-moving] .feet { animation: scuttle .15s ease-in-out infinite alternate; }
   .trail[data-moving] .ferris { animation: bob .2s ease-in-out infinite alternate; }
   .trail[data-done] .ferris { animation: hop .55s ease-out; }
-  .trail[data-done] .claw, .walker button:is(:hover,:focus-visible) .claw {
-    animation: wave .25s ease-in-out alternate 4;
-  }
-  .trail[data-done] .walker span { animation: appear .26s .16s both; }
+  .trail[data-done] .claw { animation: wave .25s ease-in-out alternate 4; }
+  .chapter-jump { animation: appear .22s ease-out; transition: box-shadow .12s ease-out; }
+  .jump-face { transition: transform .14s ease-out; }
   .traveller { animation: send .75s cubic-bezier(.5, 0, .25, 1) both; }
   .shift { transition: transform .5s cubic-bezier(.65,0,.35,1); }
   .space { animation: appear .22s .23s backwards; }
