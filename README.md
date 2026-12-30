@@ -17,6 +17,21 @@ On wide screens the left margin shows the reading order. Ferris walks across the
 
 Press ⌘ K on macOS or Ctrl K on Windows and Linux to search the journal. Use the arrow keys to choose a result and Enter to open it. Search includes section titles, paragraphs and code from all published MDX pages. The index is built locally and queries stay in the browser.
 
+## GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) tests the journal and uploads a `github-pages` artifact on branch pushes and pull requests to `main`. Open the run in the **Actions** tab to download it for seven days. Only a push to `main` or a manual run on `main` publishes the site. Keep **Settings → Pages → Source** set to **GitHub Actions**.
+
+To reproduce the Pages checks locally, run these commands after `npm ci`.
+
+```sh
+(
+  export PAGES_BASE_PATH=/Building-your-Own-Redis-Journal
+  npm run check && node --test tests/pages-export.mjs
+)
+```
+
+The static files in `out/` expect to be served under `/Building-your-Own-Redis-Journal/`. Run `npm run build` without that variable before using `npm start` again.
+
 ## Write an entry
 
 1. Add an MDX file under `content/`. Open with the problem and a concrete example. Place an interactive figure next to the finding it explains. The reader adds the title, description, date, byline and section outline.
